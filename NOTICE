@@ -1,0 +1,5 @@
+Coastlines and heights: NOAA ETOPO, through the CoastWatch ERDDAP server (etopo180).
+Sea surface temperature anomaly: NOAA OISST v2.1, December 28, 2026, preliminary, through the same server.
+Land color: NASA Blue Marble Next Generation, through NASA GIBS.
+three.js 0.160.0: MIT license, copyright the three.js authors.
+The visitor figure, controls and speeds come from Meteora (Apache 2.0).

@@ -1,0 +1,8 @@
+// Cloudflare settings. The whole site is plain files, so there is no Worker code yet.
+{
+  "name": "tiny-world",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./public" }
+}
