@@ -3,3 +3,10 @@ Sea surface temperature anomaly: NOAA OISST v2.1, December 28, 2026, preliminary
 Land color: NASA Blue Marble Next Generation, through NASA GIBS.
 three.js 0.160.0: MIT license, copyright the three.js authors.
 The visitor figure, controls and speeds come from Meteora (Apache 2.0).
+
+Mauna Loa (public/mauna-loa):
+Carbon dioxide: NOAA Global Monitoring Laboratory, Mauna Loa monthly means, 2025.
+Ground shape: Terrain Tiles on AWS (Mapzen), from USGS 3DEP and other public surveys.
+Ground color: USGS The National Map, imagery (public domain), recolored to correct a blue cast.
+Sky, ground detail, concrete, metal and rocks: Poly Haven (CC0).
+Buildings, dome, mast, steps and monorail are our own models, not a survey of the real observatory.
