@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Amazon edge: realistic look test</title>
+<meta name="description" content="A small, realistic Amazon forest edge with a tower to ride up, built to run on low-end phones.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:#b9c9c6;color:#10262e;font:16px/1.42 Overpass,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#v{position:fixed;inset:0;touch-action:none;outline:none}#v canvas{display:block;width:100%;height:100%}
+#card{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:16px;width:min(360px,calc(100vw - 32px));background:#fff;border-radius:14px;padding:16px 18px}
+#card h1{font-size:23px;line-height:1.1;font-weight:800;margin:0 0 6px}#card p{margin:0}#card .s{font-size:13px;color:#48626b;margin-top:8px}
+#st{position:fixed;right:16px;top:16px;background:#0b3a4ae6;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;min-width:172px;font-variant-numeric:tabular-nums}#st b{font-size:24px;font-weight:800;line-height:1.1}#st div{display:flex;justify-content:space-between;gap:14px}
+#how{transition:opacity .6s;pointer-events:none;position:fixed;left:16px;top:16px;background:#0b3a4ae6;color:#fff;border-radius:12px;padding:10px 14px;max-width:calc(100vw - 226px)}
+#stick{position:fixed;left:24px;bottom:232px;width:112px;height:112px;border-radius:50%;background:#ffffff44;border:2px solid #fff;touch-action:none;display:none}#stick i{position:absolute;left:32px;top:32px;width:44px;height:44px;border-radius:50%;background:#fff}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#b9c9c6;font-weight:600;transition:opacity .5s;pointer-events:none}
+@media(pointer:coarse){#stick{display:block}}
+@media(max-width:600px){#card{padding:12px 16px}#card h1{font-size:20px}#card p{font-size:15px;line-height:1.35}#card .s{font-size:12px;margin-top:6px}}
+@media(max-height:500px){#card{width:300px;padding:10px 14px;left:auto;right:16px}#card .s{display:none}#stick{bottom:24px}}
+#go{font:600 17px Overpass,system-ui,sans-serif;margin-top:12px;min-height:46px;padding:10px 18px 8px;border:0;border-radius:10px;background:#0b5a3c;color:#fff;cursor:pointer}#go:hover{background:#0e7049}#go:focus-visible{outline:3px solid #10262e;outline-offset:2px}#go:disabled{background:#d8e2dd;color:#3d4f48;cursor:default}
+</style></head><body>
+<div id="v" tabindex="0" aria-label="The edge of the Amazon. Walk with W A S D or the arrow keys, drag to look around"></div>
+<div id="how">Drag to look. Walk with W A S D or the arrow keys.</div>
+<div id="st"><div><b id="fps">--</b><span>frames<br>a second</span></div><div><span>Sharpness</span><span id="shp"></span></div><div><span>Triangles</span><span id="tri"></span></div><div><span>Draw calls</span><span id="dc"></span></div><div><span>Download</span><span id="mb"></span></div></div>
+<div id="stick"><i></i></div>
+<div id="card"><h1 id="h"></h1><p id="p"></p><button id="go"></button><p class="s" id="s"></p></div>
+<div id="load">Loading the Amazon…</div>
+<script src="../three.min.js"></script><script src="real.js"></script></body></html>

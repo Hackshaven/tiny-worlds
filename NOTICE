@@ -10,3 +10,9 @@ Ground shape: Terrain Tiles on AWS (Mapzen), from USGS 3DEP and other public sur
 Ground color: USGS The National Map, imagery (public domain), recolored to correct a blue cast.
 Sky, ground detail, concrete, metal and rocks: Poly Haven (CC0).
 Buildings, dome, mast, steps and monorail are our own models, not a survey of the real observatory.
+
+Amazon edge (public/amazon):
+Ground color: contains modified Copernicus Sentinel-2 data, August 30, 2026, through Element 84 Earth Search. Small clouds were painted out.
+Carbon finding: Gatti and others, "Amazonia as a carbon source linked to deforestation and climate change", Nature 595, 2021.
+Trees, plants, stump, log, ground detail and sky: Poly Haven (CC0). The trees are look-alikes, not surveyed Amazon species.
+Where each tree stands, the tower and the macaws are our own.
