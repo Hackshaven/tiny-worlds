@@ -27,3 +27,6 @@ Eel ride (public/eel):
 Sea, noise and storm pictures: made for the Saharan dust crossing.
 The eel, shark, jellies, fish, turtles, seaweed, baby eels and storm are our own models. All sounds are made in the browser.
 Facts and their sources are on the page, under "Is this true?"
+
+Hurricane wall (public/wall)
+The cloud pictures, cloud pieces and sea surface were computed for this project by the code in tools/wall/bake. The sounds are made in the browser by public/wall/sound.js. No photographs, recordings or third-party models are used.

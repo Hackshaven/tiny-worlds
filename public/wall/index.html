@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Cross the wall: a plain test</title>
-<meta name="description" content="Fly a kite across the windiest part of a hurricane. A plain grey test of one idea.">
+<title>Cross the wall</title>
+<meta name="description" content="Fly a kite across the windiest part of a hurricane, into the calm eye.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light}*{box-sizing:border-box}html,body{height:100%;margin:0}
-body{background:#77838c;color:#10262e;font:17px/1.42 Overpass,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+body{background:#6b767d;color:#10262e;font:17px/1.42 Overpass,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
 #v{position:fixed;inset:0;touch-action:none;outline:none}#v canvas{display:block;width:100%;height:100%}
 button,.b{font:600 16px/1.2 Overpass,system-ui,sans-serif;min-height:46px;border:0;border-radius:10px;padding:12px 16px;cursor:pointer;background:#0b3a4a;color:#fff;text-decoration:none;display:inline-block}
 button:focus-visible,a:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
@@ -14,10 +14,10 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd34d;outline-offset:2p
 #say{position:fixed;left:50%;top:84px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);background:#0b3a4aee;color:#fff;border-radius:12px;padding:10px 18px;text-align:center;font-weight:600;font-size:19px;opacity:0;transition:opacity .4s;pointer-events:none}#say.on{opacity:1}
 #how{position:fixed;left:50%;bottom:max(34px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(340px,calc(100vw - 32px));text-align:center;color:#fff;background:#0b3a4ae6;border-radius:16px;padding:16px 18px;opacity:0;transition:opacity .4s;pointer-events:none}#how.on{opacity:1}#how b{display:block;font-size:21px;line-height:1.2;font-weight:800;margin-top:10px}
 #how .t{position:relative;height:44px}#how .t:before{content:"";position:absolute;left:70px;right:70px;top:20px;height:4px;border-radius:2px;background:#ffffff66}#how .t i{position:absolute;left:50%;top:2px;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:#ffd34d;animation:sl 2.4s ease-in-out infinite}@keyframes sl{0%,15%{transform:none}50%,75%{transform:translateX(-70px)}100%{transform:none}}
-#end{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100vw - 32px));background:#fff;border-radius:16px;padding:18px 20px}#end h1{font-size:24px;line-height:1.12;font-weight:800;margin:0 0 6px}#end p{margin:0 0 12px}#end div{display:flex;gap:8px;flex-wrap:wrap}#more{background:#b3401d}
+#end{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100vw - 32px));background:#fff;border-radius:16px;padding:18px 20px}#end h1{font-size:24px;line-height:1.12;font-weight:800;margin:0 0 6px}#end p{margin:0 0 12px}#spd{font-size:15px;color:#3d5560;font-variant-numeric:tabular-nums}#end div{display:flex;gap:8px;flex-wrap:wrap}#more{background:#b3401d}
 #true{position:fixed;inset:0;background:#0b3a4a;color:#fff;overflow:auto;padding:24px max(20px,calc(50vw - 330px)) 40px;-webkit-user-select:text;user-select:text}#true h1{font-size:28px;line-height:1.1;margin:0 90px 14px 0}#true h2{font-size:19px;margin:20px 0 4px}#true p{margin:0}#true a{color:#ffd34d}#x{position:absolute;right:14px;top:14px;background:#22505f}
 #st{pointer-events:none;position:fixed;left:14px;bottom:14px;background:#0b3a4ae6;color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;font-variant-numeric:tabular-nums}
-#load{position:fixed;inset:0;display:grid;place-items:center;background:#77838c;color:#fff;font-weight:600;transition:opacity .6s;pointer-events:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#6b767d;color:#fff;font-weight:600;transition:opacity .6s;pointer-events:none}
 [hidden]{display:none!important}@media(max-height:500px){#say{top:14px}#how{bottom:12px;padding:8px 16px}#how b{margin-top:2px}}
 @media(prefers-reduced-motion:reduce){#how .t i{animation:none;transform:translateX(-70px)}}
 </style></head><body>
@@ -25,7 +25,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd34d;outline-offset:2p
 <div id="dots" aria-hidden="true"><i></i><i></i><i></i></div>
 <div id="how"><div class="t"><i></i></div><b>Slide left to lean into the wind</b></div>
 <div id="say" role="status"></div>
-<div id="end" hidden><h1 id="endh"></h1><p id="endp"></p><div><button id="more">Stronger wind</button><button id="again">Again</button></div></div>
+<div id="end" hidden><h1 id="endh"></h1><p id="endp"></p><p id="spd" hidden></p><div><button id="more">Stronger wind</button><button id="again">Again</button></div></div>
 <div id="top"><button id="snd" aria-pressed="true">Sound on</button><button id="q" aria-label="Is this true?">?</button></div>
 <div id="st" hidden></div>
 <div id="true" hidden role="dialog" aria-modal="true" aria-label="Is this true?"><button id="x">Close</button><h1>Is this true?</h1>
@@ -34,6 +34,6 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd34d;outline-offset:2p
 <h2>Nose into the wind</h2><p>Pilots point partly into a sideways wind so they still go straight. In this storm the wind comes from your left, because hurricanes north of the equator turn counter-clockwise.</p>
 <h2>The plane</h2><p>NOAA's Hurricane Hunters fly through the wall and drop instruments that measure wind, pressure, temperature and humidity as they fall. <a href="https://www.omao.noaa.gov/aircraft-operations/noaa-hurricane-hunters">NOAA</a></p>
 <h2>The sudden calm</h2><p>Someone who flew into Hurricane Harvey wrote that the plane grew suddenly brighter and the turbulence disappeared. <a href="https://science.nasa.gov/blogs/notes-from-the-field/2017/08/27/flying-into-hurricane-harvey">NASA</a></p>
-<h2>What we bent</h2><p>Real walls are many miles thick, and crews mostly see grey and rain. The gusts are tidier here, and being swept right around the storm takes seconds.</p></div>
+<h2>What we bent</h2><p>Real walls are many miles thick, and crews mostly see grey and rain. The gusts are tidier here, and being swept right around the storm takes seconds. The clouds and the sea are painted by a computer, not photographs, and the sounds are made by one too.</p></div>
 <div id="load">Waiting for the wind…</div>
-<script src="../three.min.js"></script><script src="sim.js"></script><script src="wall.js"></script></body></html>
+<script src="../three.min.js"></script><script src="sim.js"></script><script src="look.js"></script><script src="sound.js"></script><script src="wall.js"></script></body></html>
