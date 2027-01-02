@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tiny World: fall from space</title>
+<meta name="description" content="Spin the real Earth with its clouds as they are now, pick a glowing place, and ride the wind down to it.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:#02040a;color:#10262e;font:17px/1.42 Overpass,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+#v{position:fixed;inset:0;touch-action:none;outline:none}#v canvas{display:block;width:100%;height:100%}
+button{font:600 16px/1.2 Overpass,system-ui,sans-serif;min-height:46px;border:0;border-radius:10px;padding:12px 16px;cursor:pointer;background:#0b3a4a;color:#fff}
+button:focus-visible,a:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
+#veil{position:fixed;inset:0;background:#eef4f8;opacity:0;pointer-events:none}
+#top{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;gap:8px}
+#spots button{position:fixed;left:0;top:0;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;padding:0;display:grid;place-items:center;background:#0b2c3ab8;border:3px solid #ffd76a;color:#fff3c4;box-shadow:0 0 22px 5px #ffc94a88;will-change:transform;touch-action:none}
+#spots button:before{content:"";position:absolute;inset:-4px;border-radius:50%;border:3px solid #ffd76a;animation:pulse 2.6s ease-out infinite;pointer-events:none}#spots button.been{background:#c98a1ecc;color:#fff}#spots button.been:before{animation:none;opacity:0}#spots svg{width:42px;height:42px;pointer-events:none}
+@keyframes pulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.75);opacity:0}}
+#sky{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 28px);text-align:center;color:#d5e4ec;background:#06182299;border-radius:10px;padding:7px 14px;font-size:14px;line-height:1.3;transition:opacity .5s;pointer-events:none}
+#alt{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;background:#0b3a4ae0;color:#fff;border-radius:12px;padding:8px 14px 8px 10px;font-size:14px;line-height:1.2;font-variant-numeric:tabular-nums;pointer-events:none}#alt b{font-size:19px;font-weight:800;display:block}#alt svg{width:32px;height:32px}
+#say{position:fixed;left:50%;top:max(84px,calc(env(safe-area-inset-top) + 70px));transform:translateX(-50%);width:max-content;max-width:min(460px,calc(100vw - 32px));background:#0b3a4aee;color:#fff;border-radius:14px;padding:12px 18px;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none}#say.on{opacity:1}#say b{display:block;font-size:22px;line-height:1.15;font-weight:800}
+#how{position:fixed;left:50%;bottom:max(88px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(320px,calc(100vw - 32px));text-align:center;color:#fff;background:#0b3a4ad9;border-radius:16px;padding:14px 18px;opacity:0;transition:opacity .4s;pointer-events:none}#how.on{opacity:1}#how.air{bottom:auto;top:max(74px,calc(env(safe-area-inset-top) + 60px))}#how b{display:block;font-size:19px;line-height:1.2;font-weight:800;margin-top:8px}#how .t{position:relative;height:44px}#how .t:before{content:"";position:absolute;left:70px;right:70px;top:20px;height:4px;border-radius:2px;background:#ffffff66}#how .t i{position:absolute;left:50%;top:2px;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:#ffd34d;animation:sl 2.8s ease-in-out infinite}@keyframes sl{0%,100%{transform:translateX(-60px)}50%{transform:translateX(60px)}}
+#true{position:fixed;inset:0;z-index:5;background:#0b3a4a;color:#fff;overflow:auto;padding:24px max(20px,calc(50vw - 330px)) 40px;-webkit-user-select:text;user-select:text}#true h1{font-size:28px;line-height:1.1;margin:0 90px 14px 0}#true h2{font-size:19px;margin:20px 0 4px}#true p{margin:0 0 8px}#true a{color:#ffd34d}#x{position:absolute;right:14px;top:14px;background:#22505f}
+#st{pointer-events:none;position:fixed;left:14px;bottom:60px;background:#0b3a4ae6;color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;font-variant-numeric:tabular-nums}
+#load{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:#02040a;color:#fff;font-weight:600;transition:opacity 1s;pointer-events:none}
+[hidden]{display:none!important}@media(max-height:500px){#say{top:14px}#how{bottom:68px;padding:8px 16px}#how b{margin-top:2px}}
+@media(prefers-reduced-motion:reduce){#spots button:before{animation:none}#how .t i{animation:none;transform:translateX(60px)}}
+</style></head><body>
+<div id="v" tabindex="0" aria-label="The Earth from space. Turn it with the arrow keys or by dragging, then choose a glowing place. While you fall, lean with the arrow keys or by sliding"></div>
+<div id="spots"></div><div id="veil"></div>
+<div id="sky"></div>
+<div id="alt" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><g id="arrow"><path d="M5 16h20M18 9l7 7-7 7" fill="none" stroke="#ffd34d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g></svg><span><b id="km"></b><span id="wd"></span></span></div>
+<div id="how"><div class="t"><i></i></div><b id="howt">Spin the Earth</b></div>
+<div id="say" role="status"></div>
+<div id="top"><button id="snd">Tap for sound</button><button id="q" aria-label="Is this true?">?</button></div>
+<div id="st" hidden></div>
+<div id="true" hidden role="dialog" aria-modal="true" aria-label="Is this true?"><button id="x">Close</button><h1>Is this true?</h1>
+<p>You can't fall from space on a kite. Here is what's real.</p>
+<h2>The clouds</h2><p id="ct"></p><p>NOAA joins pictures from several weather satellites into one map and replaces it about every ten minutes. The satellites see heat, so they work at night too. <a href="https://sos.noaa.gov/catalog/datasets/clouds-real-time/">NOAA Science On a Sphere</a></p>
+<h2>Day and night</h2><p>The sun is where it really is right now. The dark side shows city lights. If your place is dark, we let the Earth turn to morning before you land, except for the eel, who leaves in the evening.</p>
+<h2>The wind</h2><p>Wind often blows one way high up and another way lower down. You always face north. The winds here are the average for this month at each place, worked out from NOAA's weather model for 2024 and 2025. They aren't today's wind, and we slowed the strongest ones so that you can steer. Wind data through <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0).</p>
+<h2>The balloons</h2><p>Twice a day, at the same times all over the world, people let go of weather balloons. The wind carries them, so following one shows which way the wind blows at every height. The line of balloons here bends the way a real one would drift. A real one goes up alone. <a href="https://www.weather.gov/upperair/factsheet">National Weather Service</a></p>
+<h2>The ground</h2><p>From space it is NASA's Blue Marble, made from many cloud-free pictures, so it doesn't show today's snow. Close up it is from the Sentinel-2 satellites.</p>
+<h2>What we bent</h2><p>The fall is squeezed into half a minute. The kite, balloons and storm are drawn far bigger than life. We painted out the haze and blued the sea a little. The stars are only dots. The clouds you fall through are made by a computer, though there are more of them when the real picture is cloudy there. Any storm you meet on the way down is a model too, not a real storm happening now: Atlantic hurricanes come mostly from June to November. The glowing paths are drawn by hand along routes that dust and eels really take.</p></div>
+<div id="load">Finding the Earth…</div>
+<script src="../three.min.js"></script><script src="../sound-on.js"></script><script src="globe.js"></script><script src="drop.js"></script><script src="sound.js"></script><script src="fall.js"></script></body></html>
