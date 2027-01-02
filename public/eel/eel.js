@@ -198,7 +198,7 @@ let lastOn=-9,bumps=0,glow=0,roll=0,sq=-1;const met=new Set(),kick=new V(),H={i:
 const aim=new V(),tmp=new V(),B=eelU.bone.value;
 const jump=z=>{P.set(xE(z),yE(z)+.5,z);ez=z-8.6;U.day.value=dayAt(z);U.warm.value=warmAt(z);U.creek.value=ss(-62,-12,z)};if(Q.has('at'))jump(+Q.get('at'));
 const vEl=$('v');let hold=null;
-const first=()=>{sound();if(A&&A.state==='suspended')A.resume();started=true};
+const first=()=>{started=true};
 function stir(x,y,n=18){const r=vEl.getBoundingClientRect(),q=tmp.set((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2,.5).unproject(cam).sub(cam.position).normalize();if(phase>2)return;
  let best=-1,bd=70;for(let i=0;i<JN;i++){const c=aim.copy(jel[i].p).project(cam);if(c.z<1&&P.distanceTo(jel[i].p)<26){const d=Math.hypot((c.x*.5+.5)*r.width-x,(.5-c.y*.5)*r.height-y);if(d<bd){bd=d;best=i}}}if(best>=0)return flash(best);
  glow=Math.min(1,glow+.25);spark(P.x+q.x*3.4,Math.min(P.y+q.y*3.4,-.15),P.z+q.z*3.4,n,1.5,.9);if(n>9)note(PEN[Math.random()*7|0]*2,.035,.7)}
@@ -210,7 +210,7 @@ addEventListener('keydown',e=>{if(!$('true').hidden){if(e.code==='Escape')info(0
 addEventListener('keyup',e=>K[e.code]=0);addEventListener('blur',()=>{for(const k in K)K[k]=0});
 $('how').textContent=matchMedia('(pointer:coarse)').matches?'Just ride. Or press and hold where you want to swim.':'Just ride. Or hold the mouse or arrow keys to steer.';
 const info=o=>{$('true').hidden=!o;if(o){for(const k in K)K[k]=0;$('x').focus()}else $('q').focus()};$('q').onclick=$('more').onclick=()=>info(1);$('x').onclick=()=>info(0);$('again').onclick=()=>location.href=location.pathname;
-$('snd').onclick=()=>{first();mute=!mute;$('snd').textContent=mute?'Sound off':'Sound on';$('snd').setAttribute('aria-pressed',!mute);if(G.o)G.o.gain.setTargetAtTime(mute?0:.9,A.currentTime,.1);if(mute&&window.speechSynthesis)speechSynthesis.cancel()};
+window.SoundOn({button:$('snd'),ctx:()=>A,make:sound,drop:()=>{A=null;G={}},mute:m=>{mute=m;if(G.o)G.o.gain.setTargetAtTime(m?0:.9,A.currentTime,.1);if(m&&window.speechSynthesis)speechSynthesis.cancel()}});
 // sharpness gives way first, so the ride stays smooth
 const cap=Math.min(devicePixelRatio||1,1.5);let sc=+Q.get('sharp')||cap;const auto=!Q.has('sharp');
 const size=()=>{const W=innerWidth,H=innerHeight;R.setPixelRatio(sc);R.setSize(W,H,false);cam.aspect=W/H;cam.fov=W<H?78:64;cam.updateProjectionMatrix();U.px.value=H*sc/Math.tan(cam.fov*Math.PI/360)/2};size();addEventListener('resize',size);

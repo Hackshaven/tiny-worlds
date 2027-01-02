@@ -6,17 +6,16 @@
   let gl; try { gl = new T.WebGLRenderer({ antialias: false, powerPreference: 'low-power' }); } catch (e) { $('load').textContent = 'This needs a browser that can show 3D.'; return; }
   const host = $('v'); host.appendChild(gl.domElement);
   const sc = new T.Scene(), cam = new T.PerspectiveCamera(70, 1, 0.5, 1200), look = window.Look(T, gl, sc, cam, S, still);
-  // Sound starts with the first touch, as browsers require.
+  // Sound starts with the first touch, as browsers require. sound-on.js starts it and keeps it going.
   let ac, storm, on = true;
   function sound() { if (ac || !on) return; try { ac = new (window.AudioContext || window.webkitAudioContext)(); storm = window.Storm(ac, ac.destination); } catch (e) { ac = storm = null; } }
-  document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
   const note = (...a) => { if (storm && on) storm.note(...a); }; look.onThunder((side, near) => { if (storm && on) storm.thunder(side, near); });
   // Controls: put a thumb anywhere and slide sideways, or use the arrow keys.
   let id = null, ox = 0, drag = 0, u = 0, began = false; const keys = {}, reach = () => Math.min(110, innerWidth * .26);
-  const begin = () => { if (!began) { began = true; $('how').classList.remove('on'); } sound(); if (ac && ac.state === 'suspended') ac.resume(); };
+  const begin = () => { if (!began) { began = true; $('how').classList.remove('on'); } };
   host.addEventListener('pointerdown', e => { if (id !== null) return; id = e.pointerId; ox = e.clientX; drag = 0; try { host.setPointerCapture(id); } catch (x) {} });
   host.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const r = reach(); let d = e.clientX - ox; if (d > r) ox = e.clientX - r; if (d < -r) ox = e.clientX + r; drag = cl((e.clientX - ox) / r, -1, 1); if (Math.abs(drag) > .12) begin(); });
-  const up = e => { if (e.pointerId === id) { id = null; drag = 0; sound(); if (ac && ac.state === 'suspended') ac.resume(); } }; host.addEventListener('pointerup', up); host.addEventListener('pointercancel', up);
+  const up = e => { if (e.pointerId === id) { id = null; drag = 0; } }; host.addEventListener('pointerup', up); host.addEventListener('pointercancel', up);
   const kn = e => ({ ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r' })[e.key];
   addEventListener('keydown', e => { const k = kn(e); if (k) { keys[k] = 1; begin(); e.preventDefault(); } }); addEventListener('keyup', e => { const k = kn(e); if (k) keys[k] = 0; }); addEventListener('blur', () => { keys.l = keys.r = 0; id = null; drag = 0; });
   let level = cl((+q.get('level') || 1) - 1, 0, 2), s, done, shake = 0, lastW = 0, bright = 0, white = 0, sayT = 0, cx = 0, roll = 0, idle = 0;
@@ -25,7 +24,7 @@
   function reset(first) { s = S.start(level); done = false; bright = 0; white = 0; idle = 0; cx = 0; roll = 0; u = 0; look.reset(); log.n = log.t = log.worst = 0; log.win = []; $('end').hidden = true; $('say').classList.remove('on'); dots(); if (first) $('how').classList.add('on'); }
   function finish() { const n = s.got.reduce((a, b) => a + b, 0); $('endh').textContent = n === 3 ? 'All three landed!' : 'You made it through!'; $('endp').textContent = (n === 3 ? 'The forecasters have everything they need to warn the town.' : n ? `You dropped ${n} of 3 instruments. Each one helps forecasters warn the town.` : 'Fly through the glowing rings to drop instruments that help warn the town.') + (s.sweeps ? ` The wind took you around ${s.sweeps === 1 ? 'once' : s.sweeps + ' times'}.` : ''); $('spd').textContent = log.n ? `On this device: ${Math.round(log.n / log.t)} frames a second on average, ${Math.round(1 / (log.worst || log.t / log.n))} in the slowest second, sharpness ${Math.round(pr / full() * 100)}%${look.lite ? ', fewer clouds' : ''}.` : ''; $('spd').hidden = !stats; $('more').hidden = level > 1; $('end').hidden = false; (level > 1 ? $('again') : $('more')).focus({ preventScroll: true }); }
   $('again').onclick = () => reset(); $('more').onclick = () => { level = Math.min(2, level + 1); reset(); say(level === 2 ? 'The strongest wind' : 'Stronger wind'); };
-  $('snd').onclick = () => { on = !on; $('snd').textContent = on ? 'Sound on' : 'Sound off'; $('snd').setAttribute('aria-pressed', on); if (on) sound(); };
+  window.SoundOn({ button: $('snd'), ctx: () => ac, make: sound, drop: () => { ac = storm = null; }, mute: m => { on = !m; } });
   let back; $('q').onclick = () => { back = document.activeElement; $('true').hidden = false; $('x').focus(); }; const shut = () => { $('true').hidden = true; if (back) back.focus(); }; $('x').onclick = shut; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('true').hidden) shut(); });
   const log = { n: 0, t: 0, worst: 0, win: [] }, full = () => Math.min(devicePixelRatio || 1, 1.75);
   let pr = full(), ft = 16, fc = 0; function size() { const w = innerWidth, h = innerHeight; gl.setPixelRatio(pr); gl.setSize(w, h); cam.aspect = w / h; cam.fov = w < h ? 78 : 62; cam.updateProjectionMatrix(); } addEventListener('resize', size);
