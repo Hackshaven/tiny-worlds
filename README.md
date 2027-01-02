@@ -18,6 +18,8 @@ Distances from you are exact. Shapes far to the side are stretched a little: abo
 | --- | --- |
 | `public/world.js` | The globe, the unrolling, ground, sea, places (`PLACES`), models and the monorail |
 | `public/play.js` | Controls, camera, cards, the small map and the main loop |
+| `public/fall/` | The fall from space: a globe with live clouds, and the way into every ride. `tools/fall` explains it |
+| `public/home.js` | The way back to space from each ride, and the memory of where you have been (kept on the device) |
 | `public/height.png`, `land.jpg`, `sst.png` | Heights, land color and sea temperature. `tools/` made them |
 
 ## Running it

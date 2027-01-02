@@ -30,3 +30,10 @@ Facts and their sources are on the page, under "Is this true?"
 
 Hurricane wall (public/wall)
 The cloud pictures, cloud pieces and sea surface were computed for this project by the code in tools/wall/bake. The sounds are made in the browser by public/wall/sound.js. No photographs, recordings or third-party models are used.
+
+Fall from space (public/fall):
+Live clouds: NOAA Science On a Sphere, Clouds - Real-time, loaded from NOAA's copy when you visit. clouds.jpg is the same picture saved on January 2, 2027, 04:15 UTC.
+Land, sea and city lights from space: NASA Blue Marble and night lights, from the TerraViz base maps, with the sea recolored. Regional pictures: NASA Blue Marble, through NASA GIBS.
+Close-up ground: contains modified Copernicus Sentinel-2 data, 2023 to 2026, through Element 84 Earth Search.
+Winds: monthly averages for 2024 and 2025 that we worked out from NOAA's GFS model. Weather data by Open-Meteo.com (CC BY 4.0).
+The cloud pieces come from the hurricane wall, and the noise and storm pictures from the dust crossing. The kite, balloons and sounds are our own.
