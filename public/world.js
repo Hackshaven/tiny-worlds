@@ -13,7 +13,7 @@ const latlon=q=>[Math.asin(clamp(q.y,-1,1))/D2R,Math.atan2(-q.z,q.x)/D2R];// lon
 const east=(q,o=new V())=>Math.hypot(q.x,q.z)<1e-6?o.set(1,0,0):o.set(q.z,0,-q.x).normalize();
 const step=(q,dx,dz,o=new V())=>{const r=Math.hypot(dx,dz);if(!r)return o.copy(q);const e=east(q),s=new V().crossVectors(e,q),a=r/R;return o.copy(q).multiplyScalar(Math.cos(a)).addScaledVector(e,dx/r*Math.sin(a)).addScaledVector(s,dz/r*Math.sin(a))};
 
-/* Places: name, lat, lon, island [radius, height] if the real one is too small to see, and what the plan has in mind */
+/* Places: name, lat, lon, the page of its ride if it has one, island [radius, height] if the real one is too small to see, and what the plan has in mind */
 const PLACES=[
  {id:'city',n:'Front Range city',at:[40,-103.5],p:'The one city. Streets run straight into dry forest, so this is where people, elk and wildfire meet.',w:'Fire weather forecasts, smoke, and the tornado and weather map from Meteora out on the plains.'},
  {id:'arctic',n:'Utqiaġvik',at:[69.8,-154],p:'A town on the Arctic coast, home to Iñupiat whaling families and one of four NOAA observatories that take the pulse of the air.',w:'Sea ice, thawing ground and how life here has changed, told with people from the community.'},
@@ -24,12 +24,13 @@ const PLACES=[
  {id:'wave',n:'Tsunami coast',at:[37.5,139.5],p:'The ground shakes, and the clock starts.',w:'Start the wave here and race it across the Pacific, buoy to buoy.'},
  {id:'reef',n:'Great reef',at:[-17,149.5],p:'Coral gardens in warm, shallow water.',w:'Heat stress from this year\'s El Niño, seen the way NOAA\'s Coral Reef Watch sees it.'},
  {id:'samoa',n:'Samoa',at:[-14.2,-168],isl:[110,26],p:'An island of navigators, with a NOAA observatory on its eastern cape.',w:'Learn to steer by the stars. On a round world, new stars really do rise as you sail south.'},
- {id:'loa',n:'Mauna Loa',at:[19.5,-155.6],isl:[170,70],p:'Above the clouds, instruments have measured carbon dioxide since 1958.',w:'Watch the whole planet breathe in and out once a year, then fly to the forest that does it.'},
+ {id:'loa',n:'Mauna Loa',at:[19.5,-155.6],isl:[170,70],to:'mauna-loa',act:'Climb a year of air',p:'Scientists have measured the air up here since 1958. Walk through the ring to climb a year of it.'},
  {id:'nino',n:'El Niño buoy',at:[0,-100],isl:[34,2.4],p:'Turn on "Color the sea" and look around. You are standing in an El Niño that rivals the strongest on record.',w:'Push the warm water east or west and watch rain move on the far side of the world.'},
- {id:'ama',n:'Amazon',at:[-4,-60],p:'Forest on one side, cleared land on the other, and a tower taller than the trees that measures what each one breathes.',w:'Farmers, forest people and scientists each give you a job here. Their answers do not all agree.'},
- {id:'cabo',n:'Cabo Verde',at:[15.5,-24],isl:[80,22],p:'Ripples in the wind leave Africa and pass over these islands. Most of the Atlantic\'s worst hurricanes start as one of them.',w:'Pick a ripple and follow it west. It might be nothing.'},
+ {id:'ama',n:'Amazon',at:[-4,-60],to:'amazon',act:'Go to the forest edge',p:'Follow the macaws through the ring to the edge of the rainforest.'},
+ {id:'cabo',n:'Cabo Verde',at:[15.5,-24],isl:[80,22],to:'dust',act:'Follow the dust',p:'Dust from the Sahara blows past these islands and out to sea. Follow it through the ring.'},
  {id:'hur',n:'Hurricane coast',at:[27.6,-81.3],isl:[90,3],p:'The other end of the ripple\'s journey.',w:'Fly the P-3 into the storm you followed, then make the forecast.'},
- {id:'pole',n:'South Pole',at:[-89.6,0],p:'Cold, dry and very far from everything, which makes this some of the cleanest air on Earth.',w:'Drill an ice core and read old air. Winter over with the crew. Walk around the world in ten steps.',off:1}];
+ {id:'pole',n:'South Pole',at:[-89.6,0],p:'Cold, dry and very far from everything, which makes this some of the cleanest air on Earth.',w:'Drill an ice core and read old air. Winter over with the crew. Walk around the world in ten steps.',off:1},
+ {id:'creek',n:'An eel’s creek',at:[33.325,-79.175],to:'eel',act:'Follow the eel',p:'An eel is slipping down this South Carolina creek on her way to the sea. Follow her through the ring.'}];
 PLACES.forEach(p=>{p.q=at(...p.at);p.cr=Math.cos((p.isl?p.isl[0]*2.6:90)/R)});
 let HM=null,LC=null;const W=720,H=360;// height in metres and land colour, on the park map
 const dist=(a,b)=>2*R*Math.asin(clamp(a.distanceTo(b)/2));
@@ -99,6 +100,9 @@ function trees(f,s0,t0,w){const o={p:[],n:[],c:[]},q=new V(),am=PLACES[11],sv=PL
   return o.p.length?geo(o.p,o.n,o.c):null}
 
 function beast(k,c,x,z,s,r,trunk){const a=(g,cc,X,Y,Z,...e)=>k.add(g,cc,x+(X*Math.cos(r)+Z*Math.sin(r))*s,Y*s,z+(Z*Math.cos(r)-X*Math.sin(r))*s,0,r,0,...e.length?e:[s,s,s]);a(ball(1),c,0,1.7,0,s*.8,s*.8,s*1.35);a(ball(.55),c,0,2.2,1.5);for(const X of[-.45,.45])for(const Z of[-.8,.8])a(cyl(.16,.18,1.2,6),c,X,.6,Z);if(trunk){a(cyl(.1,.16,1.6,6),c,0,1.4,2);a(box(1.9,.9,.12),c,0,2.3,1.3)}else for(const X of[-.3,.3])a(cyl(.04,.05,1.3,4),'#d9c7a2',X,3.1,1.4)}
+// The ring faces the way you arrive from, and the path runs out to you
+const DOOR={x:Math.sin(.3),z:Math.cos(.3)},onPath=(x,z)=>Math.abs(x*DOOR.z-z*DOOR.x)<4.5&&x*DOOR.x+z*DOOR.z>-4;
+function path(k,c,w=2){for(let i=0;i<23;i++){const t=i*2-1;k.add(cyl(w+(i%3)*.15,w+.2,.24,12),c,DOOR.x*t+Math.sin(i*1.7)*.3,.1+(i%2)*.02,DOOR.z*t)}}
 const MODELS={
  city(k){const wall=['#e8dccb','#c98d62','#9fb8c0','#d9d2c4','#7e98a3'];k.add(box(9,.16,92),'#5b6165',0,.06,0);for(const z of[-18,-6,6,18])k.add(box(64,.14,3.4),'#5b6165',0,.05,z);for(let i=0;i<11;i++)k.add(box(.35,.18,3),'#ffd34d',0,.07,-40+i*8);
   for(let i=0;i<28;i++){const c=i%7,x=(c-3)*10,z=Math.floor(i/7)*12-24;if(c===3||c===0&&z>-20)continue;const h=5+22*Math.exp(-(x*x+(z+10)**2)/420)*(.55+rnd()*.6),w=wall[i%5];k.add(box(6.4,h,7),w,x,h/2,z);k.add(box(2.4,1.2,2.4),'#5c6a70',x+1,h+.6,z);for(let y=2.2;y<h-1;y+=2.4)k.add(box(6.6,.95,5.6),'#2b4a57',x,y,z).add(box(5,.95,7.2),'#2b4a57',x,y,z)}
@@ -114,10 +118,12 @@ const MODELS={
  wave(k){for(const x of[-8,8])k.add(cyl(.9,1,17,10),'#d64530',x,8.5,0);k.add(box(24,1.5,1.8),'#d64530',0,16.6,0).add(box(27,.9,2.4),'#3a2a28',0,17.9,0).add(box(18,1.1,1.2),'#d64530',0,12.4,0);for(let i=0;i<6;i++)k.add(box(6,4,6),'#e8dccb',-26+i*10,2,-24).add(cone(5.4,2.6,4),'#46545c',-26+i*10,5.3,-24,0,Math.PI/4)},
  reef(k){const c=['#ff7a59','#ffd34d','#e46fa8','#8e6bd1','#36c5b0'];for(let i=0;i<26;i++){const a=i*2.4,r=9+i*1.2,x=Math.cos(a)*r,z=Math.sin(a)*r;if(i%3)for(let j=0;j<4;j++)k.add(cone(.8,5+j,5),c[i%5],x+j-1.5,2,z+(j%2),(j-1.5)*.2,0,(j-1.5)*.25);else k.add(ball(2.6),c[i%5],x,1,z,0,0,0,1,.7,1)}},
  samoa(k){for(const s of[-2.6,2.6])k.add(ball(1.2,12,8),'#7a3b26',-16+s,1.4,12,0,0,0,.9,.9,8);k.add(box(6,.4,9),'#c9ab62',-16,2.6,12);k.add(new THREE.ConeGeometry(4.6,13,3),'#d64530',-16,9.4,11,0,0,0,1,1,.14);for(let i=0;i<4;i++)k.add(cyl(3.4,3.4,2.4,14),'#c9ab62',4+i*8,1.2,20).add(ball(4.4,14,8),'#a88848',4+i*8,2.6,20,0,0,0,1,.7,1);k.add(box(10,3.6,6),'#fff',14,1.8,-10).add(cyl(.2,.2,16,6),'#b3401d',22,8,-10)},
- loa(k){k.add(box(13,3.6,7),'#fff',-6,1.8,0).add(ball(3.4,16,10),'#dfe7ea',8,3,-4).add(cyl(.35,.45,40,8),'#b3401d',18,20,4).add(box(16,.5,3),'#46545c',-6,4,6);for(let i=0;i<5;i++)k.add(cyl(.9,.9,.5,10),'#ffd34d',18,8+i*7.5,4)},
+ // Places with a ride have a path to a gold ring. play.js hangs the ring, and whatever is going through it
+ loa(k){path(k,'#8b7f78');for(let i=0;i<26;i++){const a=i*2.4,r=13+(i*7)%24,s=.5+(i%5)*.35;if(!onPath(Math.cos(a)*r,Math.sin(a)*r))k.add(new THREE.DodecahedronGeometry(s),i%3?'#3d332e':'#5b4a42',Math.cos(a)*r,s*.4,Math.sin(a)*r,i,i*2)}},
  nino(k){k.add(new THREE.TorusGeometry(5,2.2,10,28),'#ff7a1a',0,2.4,0,Math.PI/2);for(let i=0;i<3;i++){const a=i/3*TAU;k.add(cyl(.25,.25,13,6),'#fff',Math.cos(a)*2,8.6,Math.sin(a)*2,Math.sin(a)*-.2,0,Math.cos(a)*.2)}k.add(cyl(1.7,1.7,1.4,10),'#ffd34d',0,15,0).add(cyl(.12,.12,5,5),'#46545c',0,18,0).add(box(4,.2,.2),'#46545c',0,20,0)},
- ama(k){k.add(cyl(.5,.9,86,6),'#ff7a1a',-6,43,-8);for(let i=0;i<8;i++)k.add(cyl(1.5,1.5,.5,8),'#fff',-6,8+i*11,-8);k.add(box(9,4.4,7),'#e8dccb',26,2.2,8).add(box(10,.8,8),'#b3401d',26,4.8,8);for(let i=0;i<7;i++)k.add(box(26,.5,1.2),i%2?'#9fc04a':'#7fa53a',32,.3,-28+i*3.6);for(const [x,z] of[[24,20],[31,24],[37,18]])beast(k,'#f3ecd9',x,z,.8,x)},
- cabo(k){for(let i=0;i<9;i++){const a=i*.7;k.add(ball(3.4-i*.18,8,6),'#fff',i*5-20,24+Math.sin(a)*5,Math.cos(a)*7,0,0,0,1.5,.6,1)}['#ffd34d','#e46fa8','#36c5b0','#ff7a59'].forEach((c,i)=>k.add(box(6,4.4,5),c,-14+i*8,2.2,12));k.add(cyl(.3,.3,14,6),'#fff',10,7,-10).add(cone(1.3,6,8),'#ff7a1a',13,13.6,-10,0,0,-1.6)},
+ ama(k){path(k,'#a8643f');for(let i=0;i<30;i++){const a=i*2.4,r=9+i*1.1,x=Math.cos(a)*r,z=Math.sin(a)*r;if(!onPath(x,z))for(let j=0;j<3;j++)k.add(cone(.35,2+j*.5,4),i%2?'#4c8a3c':'#6a9a45',x+j*.5-.5,1,z,(j-1)*.3,0,(j-1)*.3)}},
+ cabo(k){path(k,'#e0b878');['#ffd34d','#e46fa8','#36c5b0','#ff7a59'].forEach((c,i)=>k.add(box(6,4.4,5),c,(i<2?-27:13)+(i%2)*8,2.2,-9));k.add(cyl(.3,.3,14,6),'#fff',14,7,8).add(cone(1.3,6,8),'#ff7a1a',11,13.6,8,0,0,1.6)},
+ creek(k){path(k,'#2f5a58',3.4);for(let i=0;i<64;i++){const s=i%2?1:-1,t=i/64*44,w=4.6+(i*5%7)*.5,x=DOOR.x*t+DOOR.z*w*s,z=DOOR.z*t-DOOR.x*w*s;k.add(cone(.16,1.6+(i%4)*.4,4),i%3?'#8a9a4a':'#b3a45c',x,.9,z,0,0,(i%5-2)*.07)}},
  hur(k){for(let i=0;i<110;i++){const a=i*.17+(i%2)*Math.PI,r=8+i*.36;k.add(ball(3.2+i*.02,6,5),i%3?'#fff':'#dfe7ea',Math.cos(a)*r,40-i*.12,-Math.sin(a)*r,0,0,0,1,.5,1)}['#ff7a59','#36c5b0','#ffd34d','#e46fa8'].forEach((c,i)=>{k.add(box(6,4,6),c,-20+i*12,5,16);for(const x of[-2.4,2.4])for(const z of[-2.4,2.4])k.add(cyl(.2,.2,3,5),'#7a5a3c',-20+i*12+x,1.5,16+z)})},
  pole(k){for(let i=0;i<12;i++){const a=i/12*TAU;k.add(cyl(.12,.12,7,5),'#9aa5ab',Math.cos(a)*11,3.5,Math.sin(a)*11).add(box(2,1.2,.08),['#2f7fa6','#d64545','#11846f','#ffd34d'][i%4],Math.cos(a)*11+1,6.3,Math.sin(a)*11)}for(let i=0;i<8;i++)k.add(cyl(.35,.35,.5,10),i%2?'#fff':'#d64530',0,.25+i*.5,0);k.add(ball(1,20,14),'#cfd8dc',0,4.9,0);k.add(box(44,7,9),'#54687a',0,8,-28);for(let i=0;i<10;i++)k.add(cyl(.5,.5,5,6),'#8a979e',-20+i*4.4,2.5,-28);k.add(cone(9,9,14),'#ff7a1a',30,4.5,14).add(cyl(.5,.5,20,8),'#cfe9f5',30,10,14);for(let i=0;i<9;i++)k.add(cyl(.7,.7,1.6,10),i%2?'#cfe9f5':'#a9d8f0',18+i*1.6,.9,24,0,0,Math.PI/2)}};
 
