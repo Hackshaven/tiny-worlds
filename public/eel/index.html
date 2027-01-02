@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Follow the eel: a ride out to sea</title>
+<meta name="description" content="Follow an American eel out of a quiet creek, down into the deep and on to the Sargasso Sea. A rough first version.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:#06222c;color:#10262e;font:17px/1.42 Overpass,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#v{position:fixed;inset:0;touch-action:none;outline:none}#v canvas{display:block;width:100%;height:100%}
+button,.b{font:600 16px/1.2 Overpass,system-ui,sans-serif;min-height:46px;border:0;border-radius:10px;padding:12px 16px;cursor:pointer;background:#0b3a4a;color:#fff;text-decoration:none;display:inline-block}
+button:focus-visible,a:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
+#say{position:fixed;left:50%;bottom:max(30px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(500px,calc(100vw - 32px));background:#0b3a4aee;color:#fff;border-radius:14px;padding:14px 18px;text-align:center;opacity:0;transition:opacity .6s;pointer-events:none}
+#say.on{opacity:1}#say b{display:block;font-size:22px;line-height:1.15;font-weight:800;margin-bottom:4px}
+#top{position:fixed;right:max(14px,env(safe-area-inset-right));top:14px;display:flex;gap:8px}
+#how{position:fixed;left:50%;top:38%;transform:translateX(-50%);color:#fff;background:#0b3a4ae0;border-radius:12px;padding:10px 16px;text-align:center;transition:opacity .6s;pointer-events:none;width:max-content;max-width:calc(100vw - 32px)}
+#end{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100vw - 32px));background:#fff;border-radius:16px;padding:18px 20px}
+#end h1{font-size:24px;line-height:1.12;font-weight:800;margin:0 0 6px}#end p{margin:0 0 12px}#end div{display:flex;gap:8px;flex-wrap:wrap}#end .go{background:#b3401d}
+#true{position:fixed;inset:0;background:#0b3a4a;color:#fff;overflow:auto;padding:24px max(20px,calc(50vw - 330px)) 40px;-webkit-user-select:text;user-select:text}
+#true h1{font-size:28px;line-height:1.1;margin:0 60px 14px 0}#true h2{font-size:19px;margin:20px 0 4px}#true p{margin:0}#true a{color:#ffd34d}#x{position:absolute;right:14px;top:14px;background:#ffffff22}
+#st{pointer-events:none;position:fixed;left:14px;bottom:14px;background:#0b3a4ae6;color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;font-variant-numeric:tabular-nums}
+#load{color:#fff;position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:#06222c;font-weight:600;transition:opacity 1s;pointer-events:none}
+[hidden]{display:none!important}@media(pointer:coarse){#say{bottom:auto;top:74px}}
+@media(max-height:500px){#say,#end{left:auto;right:14px;top:auto;transform:none;width:min(400px,calc(100vw - 28px));bottom:14px}}
+</style></head><body>
+<div id="v" tabindex="0" aria-label="A ride out to sea behind an eel. It carries you along by itself. Hold the arrow keys or W A S D to steer, press the space bar to stir up sparks of light"></div>
+<div id="how"></div>
+<div id="say" role="status"></div>
+<div id="end" hidden><h1>You followed an eel to where the storms spin</h1><p>She is still down there somewhere. Nobody has ever seen where her journey ends.</p><div><button class="go" id="again">Ride again</button><a class="b" href="../wall/">Try the storm’s wall (a rough test)</a><button id="more">Is this true?</button></div></div>
+<div id="top"><button id="snd" aria-pressed="true">Sound on</button><button id="q" aria-label="Is this true?">?</button></div>
+<div id="st" hidden></div>
+<div id="true" hidden role="dialog" aria-modal="true" aria-label="Is this true?"><button id="x">Close</button><h1>Is this true?</h1>
+<p>A real eel makes this trip alone, and it takes weeks or months. Here is what's real.</p>
+<h2>The eel</h2><p>American eels can live in rivers and creeks for decades. Then they turn silver, their eyes grow bigger, they stop eating, and they leave on dark, rainy autumn nights. <a href="https://www.maine.gov/dmr/fisheries/sea-run-fisheries/sea-run-species/american-eel">Maine Department of Marine Resources</a>, <a href="https://www.fws.gov/species/american-eel-anguilla-rostrata">U.S. Fish and Wildlife Service</a></p>
+<h2>The dive</h2><p>Scientists put tags on 38 eels. Far from shore the eels swam about 140 meters down at night and about 620 meters down by day. One traveled 2,400 kilometers in 45 days, to the edge of the Sargasso Sea. Diving probably hides them from hunters, and sharks do eat them. <a href="https://theconversation.com/tracking-american-eels-on-the-open-sea-to-crack-the-mystery-of-their-migration-49691">The team's own account</a>, <a href="https://doi.org/10.1371/journal.pone.0046830">Béguer-Pon and others, 2012</a></p>
+<h2>The flashing jelly</h2><p>A deep-sea jelly called Atolla flashes a ring of blue light when something bothers it. Scientists think the light calls in a bigger animal to chase the attacker away. <a href="https://oceanexplorer.noaa.gov/multimedia/edu-themes-bioluminescence-media-multimedia-atolla/">NOAA Ocean Exploration</a></p>
+<h2>The evening climb</h2><p>Every night, all over the world, small sea animals swim up to feed in the dark, and they sink again before sunrise. NOAA calls it the greatest migration on Earth. <a href="https://oceanexplorer.noaa.gov/ocean-fact/vertical-migration/">NOAA Ocean Exploration</a></p>
+<h2>The golden weed</h2><p>Sargassum floats in rafts at the surface. Young sea turtles find shelter, food and warmth in it. <a href="https://www.fisheries.noaa.gov/feature-story/secret-route-sea-turtles-revealed-first-time">NOAA Fisheries</a></p>
+<h2>The mystery</h2><p>Nobody has seen these eels spawn. People worked out where they go more than a century ago, because the youngest baby eels turn up in the Sargasso Sea. The babies are clear and shaped like leaves, and they drift back toward the coast.</p>
+<h2>What we bent</h2><p>The trip is squeezed into a few minutes, and the deep is far shallower here. The eel, jellies, fish, turtles and baby eels are drawn much bigger than life, and real lights in the deep are fainter. Some dates don't match: eels leave in autumn, but their babies appear later, mostly in late winter and spring. Storms and eels can share the sea in autumn. The eel isn't heading for the storm. All the animals are models we made, and the sounds are made by a computer.</p></div>
+<div id="load">Waiting for dark…</div>
+<script src="../three.min.js"></script><script src="eel.js"></script></body></html>
