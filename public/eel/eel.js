@@ -121,6 +121,9 @@ const climb=specks(1100,`uniform float amt;void main(){vec3 c=cameraPosition,b=v
 const SN=900,spA=new Float32Array(SN*4).fill(-999),spB=new Float32Array(SN*4);let si=0;
 const sg=new T.BufferGeometry();sg.setAttribute('position',new T.BufferAttribute(new Float32Array(SN*3),3));sg.setAttribute('a',new T.BufferAttribute(spA,4).setUsage(T.DynamicDrawUsage));sg.setAttribute('b',new T.BufferAttribute(spB,4).setUsage(T.DynamicDrawUsage));
 {const q=new T.Points(sg,mat(`attribute vec4 a,b;varying float va;varying vec3 vc;void main(){float g=t-a.w;vw=a.xyz+b.xyz*(1.-exp(-g*1.4));va=g<0.?0.:exp(-g*1.15)*smoothstep(0.,.08,g)*b.w*(.75+.25*sin(t*20.+a.x*90.));vc=mix(vec3(.15,.95,.85),vec3(.25,.60,1.),fract(a.w*7.3));${PV}gl_PointSize=va<.01?0.:min(px*.075*(.6+b.w*.7)/max(gl_Position.w,.25),46.)+1.;}`,'varying float va;varying vec3 vc;'+DOT,{},GL));q.frustumCulled=false;q.renderOrder=8;S.add(q)}
+// the trail she leaves when you lose her: every fourth light is a big one you can catch
+const TN=64,trP=new Float32Array(TN*3),trA=new Float32Array(TN*3).fill(-999),trG=new T.BufferGeometry();trG.setAttribute('position',new T.BufferAttribute(trP,3).setUsage(T.DynamicDrawUsage));trG.setAttribute('a',new T.BufferAttribute(trA,3).setUsage(T.DynamicDrawUsage));
+const trail=new T.Points(trG,mat(`attribute vec3 a;varying float va;varying vec3 vc;void main(){vw=position+vec3(sin(t*1.3+a.z),cos(t*1.1+a.z*2.),0.)*.07;float big=mod(a.z,4.)<.5?1.:0.,c=a.y>0.?t-a.y:0.;va=smoothstep(a.x,a.x+.4,t)*(a.y>0.?exp(-c*2.4)*1.6:mix(.5,.85+.25*sin(t*5.-a.z*.55),big));vc=mix(vec3(.15,.85,.9),vec3(.35,1.,.75),big);${PV}gl_PointSize=va<.01||a.x<0.?0.:min(px*mix(.13,.52,big)*(1.+c*2.5)/max(gl_Position.w,.5),150.)+1.5;}`,'varying float va;varying vec3 vc;'+DOT,{},GL));trail.frustumCulled=false;trail.renderOrder=8;trail.visible=false;S.add(trail);
 function spark(x,y,z,n,sp,w=1){for(let i=0;i<n;i++){const o=si*4,u=()=>Math.random()-.5;spA[o]=x+u()*sp*.3;spA[o+1]=y+u()*sp*.3;spA[o+2]=z+u()*sp*.3;spA[o+3]=U.t.value+Math.random()*.12;spB[o]=u()*sp;spB[o+1]=u()*sp;spB[o+2]=u()*sp;spB[o+3]=w*(.5+Math.random()*.7);si=(si+1)%SN}sg.attributes.a.needsUpdate=sg.attributes.b.needsUpdate=true}
 
 // ---- Atolla, the jelly that flashes a turning ring of light
@@ -220,7 +223,7 @@ function move(dt){
   const px=xE(P.z),py=yE(P.z)+1.15,slope=(yE(P.z-1.5)-yE(P.z+.5))/2,off=Math.hypot(P.x-px,P.y-py);
   // behind the eel the water is already moving, so it carries you faster
   wake+=((off<1.7?1:0)-wake)*Math.min(1,dt*1.5);
-  aim.copy(B[11]).sub(P);const ay=Math.atan2(-aim.x,-aim.z),ap=Math.atan2(aim.y,Math.hypot(aim.x,aim.z));
+  aim.copy(B[11]);if(L.on&&L.next<TN-4)aim.fromArray(trP,Math.min(TN-4,L.next+4)*3);aim.sub(P);const ay=Math.atan2(-aim.x,-aim.z),ap=Math.atan2(aim.y,Math.hypot(aim.x,aim.z));
   const ty=phase?cl(ay,-.6,.6)*ss(12,8,pt):cl(ay,-.6,.6),look=ss(1.2,2.6,shT)*ss(6.5,5,shT),tp=phase?cl(ap,-.7,0)*ss(12,8,pt)-.08:mix(cl(ap,-1,.9),.12,look);
   yaw+=((on?cl(ty*.45-x*.95,-1.25,1.25):ty)-yaw)*Math.min(1,dt*(on?2.6:1.6));pit+=((on?cl(tp*.95-y*.85,-1.2,1.1):tp)-pit)*Math.min(1,dt*(on?2.6:1.4));
   const want=phase?.25:(on?4.5:3.9)+wake*(on?1.7:.5)-ss(-404,-412,P.z)*ss(-458,-450,P.z)*(on?.9:1.7)-(sq>=0&&sq<8?2.6:0)+(z=>ss(-130,-160,z)*ss(-195,-180,z)*3.2+ss(-284,-300,z)*ss(-345,-330,z)*.8)(P.z);sp+=(want*(started||P.z<20?1:.25)-sp)*Math.min(1,dt*1.2);
@@ -232,7 +235,7 @@ function move(dt){
   P.x-=ss(-60,-70,P.z)*ss(-108,-98,P.z)*(on?2.6:2.2)*dt;P.addScaledVector(kick,dt);kick.multiplyScalar(Math.exp(-dt*2.2));roll*=Math.exp(-dt*1.6);
   const fl=floorY(P.x,P.z)+.75;if(P.z>-60&&Math.abs(P.x-xE(P.z))>4)P.x=mix(P.x,xE(P.z)+Math.sign(P.x-xE(P.z))*4,Math.min(1,dt*4)*ss(-60,-25,P.z));P.y=cl(P.y,Math.min(fl,-.8),-.5);
   if(phase)P.y=Math.max(P.y,-27);
-  const gap=P.z-ez,ek=phase?2.2+pt*.75:cl(sp/k*(1+((P.z<-134&&P.z>-180?6.6:8.6)-gap)*.35),.3,14);ez-=ek*dt;
+  const gap=P.z-ez,ek=phase?2.2+pt*.75:cl(sp/k*(1+((P.z<-134&&P.z>-180?6.6:8.6)+L.k*17-gap)*.35),.3,14);ez-=ek*dt;
  }else if(phase===2){const r=Math.min(1,pt/2);P.y+=dt*r*7.5;P.z-=dt*1.2;pit+=(.95*ss(-.5,-9,P.y)+.02-pit)*Math.min(1,dt*1.6);yaw+=(0-yaw)*dt*2;if(P.y>-.35){P.y=1.5;go(3);whoosh();splash.style.transition='none';splash.style.opacity=calm?.5:.92;requestAnimationFrame(()=>requestAnimationFrame(()=>{splash.style.transition='opacity 1.5s';splash.style.opacity=0}));$('v').dataset.up=1}}
  else{// the wind takes over
   lx+=((on?x:0)-lx)*Math.min(1,dt*3);ly+=((on?y:0)-ly)*Math.min(1,dt*3);const q=phase===3?ss(1,9,pt):1;const dx=P.x-STORM.x,dz=P.z-STORM.z;let r=Math.hypot(dx,dz),a=Math.atan2(dz,dx);const t=U.t.value;
@@ -242,15 +245,27 @@ function move(dt){
 }
 // A shark comes in. It aims at you only if it can see you: by daylight unless you are well down in the dark, at night only by your glow.
 // Someone who just rides is never hit
+// Losing her. A shark's bump, or wandering too far off, and she pulls ahead and fades. Catch six of the lights she left to find her.
+// Miss them and she comes back by herself, so nobody is ever stuck. k is how far gone she is
+const L={on:0,k:0,t:0,n:0,got:0,far:0,rest:0,armed:1,next:0,tell:0};
+function lose(){if(L.on||L.rest>0||phase||P.z>-40||P.z<-432)return;L.on=1;L.t=L.got=L.next=0;L.tell=1;L.n++;const t=U.t.value,k=Math.sqrt(1+((yE(P.z-4)-yE(P.z))/4)**2),step=Math.max(.42,sp*.15/k),ox=P.x-xE(P.z),oy=P.y-yE(P.z)-1.15,g=L.n*2.3;
+ for(let i=0;i<TN;i++){const f=i/TN,z=P.z-sp/k*1.9-3-i*step,e=ss(.05,.3,f)*ss(1,.85,f),b=1-ss(0,.35,f);trP[i*3]=xE(z)+ox*b+Math.sin(f*8+g)*3.4*e;trP[i*3+1]=cl(yE(z)+1.15+oy*b+Math.cos(f*9+g)*2.1*e,Math.min(floorY(xE(z),z)+.8,-.9),-.8);trP[i*3+2]=z;trA[i*3]=t+.5+f*1.6;trA[i*3+1]=0;trA[i*3+2]=i}
+ trG.attributes.position.needsUpdate=trG.attributes.a.needsUpdate=true;note(220,.09,2.4);setTimeout(()=>note(174.6,.09,3),420)}
+function find(own){L.on=0;L.rest=9;L.armed=0;if(own){say('found','You found her!','Stay close. She is fast.');for(let i=0;i<4;i++)setTimeout(()=>note(PEN[i+2]*1.0,.08,1.4),i*120)}else say('back','Here she is again','She came back for you.');for(let i=0;i<TN;i++)if(!trA[i*3+1])trA[i*3+1]=U.t.value;trG.attributes.a.needsUpdate=true}
+function losing(dt){const d=Math.hypot(P.x-xE(P.z),P.y-yE(P.z)-1.15);L.rest-=dt;if(d<4)L.armed=1;const calmZone=P.z<-335&&P.z>-404||P.z<-118&&P.z>-195;// room to visit the turtles, and to dive away from the shark
+ L.far=d>7.5&&!calmZone&&L.armed?L.far+dt:0;if(L.far>1)lose();L.k+=((L.on?1:0)-L.k)*Math.min(1,dt*(L.on?1.5:.9));trail.visible=L.on||L.k>.05;if(!L.on)return;L.t+=dt;
+ if(L.tell&&L.t>2){L.tell=0;say('alone'+Math.min(L.n,2),L.n>1?'She slipped away again':'Where did she go?','Follow the glowing trail she left.')}
+ const k=Math.sqrt(1+((yE(P.z-2)-yE(P.z))/2)**2);while(L.next<TN&&trP[L.next*3+2]>P.z-.6){const i=L.next;L.next+=4;if(Math.hypot(trP[i*3]-P.x,(trP[i*3+1]-P.y)/k)<1.75){trA[i*3+1]=U.t.value;trG.attributes.a.needsUpdate=true;note(PEN[Math.min(6,L.got)],.09,1);spark(trP[i*3],trP[i*3+1],trP[i*3+2],8,1.6);if(++L.got>=6)return find(1)}}
+ if(L.t>13||L.next>=TN||P.z<-456)find(0)}
 const sees=()=>H.night?glow>.45:U.t.value-lastOn<2&&P.y>yE(P.z)-2.2;
 function lunge(night,side){H.night=night;H.u=0;H.hit=0;shT=99;const z=P.z-32;H.p.set(mix(P.x,xE(z),.5)+side*(cam.aspect<1?4.2:8.5),yE(z)+3.6,z);H.side=side;H.d.copy(P).sub(H.p).normalize();shU.gl.value=night?1:.7;note(55,.3,2.2);note(58.3,.3,2.2)}
 function hunt(dt){if(H.u<0)return;H.u+=dt;const far=H.p.distanceTo(P);if(H.u<2.6&&far>9&&H.p.z<P.z){tmp.copy(P);if(!sees()){tmp.x-=H.side*4.5;tmp.y+=3.2}tmp.sub(H.p).normalize();H.d.lerp(tmp,Math.min(1,dt*3)).normalize()}H.p.addScaledVector(H.d,dt*(H.night?9.5:12));
  const b=shU.bone.value,X=Math.cos(Math.atan2(H.d.x,-H.d.z)),Z=Math.sin(Math.atan2(H.d.x,-H.d.z));for(let i=0;i<BN;i++){const f=i/(BN-3),w=Math.sin(f*5-H.u*7)*.55*f*f;b[i].set(H.p.x-H.d.x*f*6.4+X*w,Math.min(H.p.y-H.d.y*f*6.4,-.9),H.p.z-H.d.z*f*6.4+Z*w)}
  if(H.night)for(let i=0;i<3;i++){const q=b[Math.random()*(BN-3)|0];spark(q.x,q.y,q.z,1,1.1,.9)}
- if(!H.hit)for(let i=1;i<14;i+=3)if(b[i].distanceTo(P)<1.35){H.hit=1;bumps++;kick.set(-H.side*7,-2.5,0);if(!calm)roll=H.side*.7;whoosh();spark(P.x,P.y,P.z-2,40,3.5,1);say('bump'+H.night,'Bump!',H.night?'Your glow gave you away. Let go, and glide in the dark.':'It saw you in the bright water. Go deeper to hide.');break}
+ if(!H.hit)for(let i=1;i<14;i+=3)if(b[i].distanceTo(P)<1.35){H.hit=1;bumps++;lose();kick.set(-H.side*7,-2.5,0);if(!calm)roll=H.side*.7;whoosh();spark(P.x,P.y,P.z-2,40,3.5,1);say('bump'+H.night,'Bump!',H.night?'Your glow gave you away. Let go, and glide in the dark.':'It saw you in the bright water. Go deeper to hide.');break}
  shark.visible=H.u<5;if(H.u>5)H.u=-1}
-function story(dt){pt+=dt;const t=U.t.value,z=P.z,e=(u,v,s=1.2)=>u.value+=(v-u.value)*Math.min(1,dt*s);
- sunAt(z);e(U.day,phase>1?.56:dayAt(z));e(U.warm,phase>1?1:warmAt(z));e(U.creek,ss(-62,-12,z));if(phase<2){spine(ez);eelU.dim.value=phase?ss(9.5,5.5,pt):1}eel.visible=phase<2&&eelU.dim.value>.01;
+function story(dt){pt+=dt;losing(dt);const t=U.t.value,z=P.z,e=(u,v,s=1.2)=>u.value+=(v-u.value)*Math.min(1,dt*s);
+ sunAt(z);e(U.day,phase>1?.56:dayAt(z)*(1-.45*L.k));e(U.warm,phase>1?1:warmAt(z));e(U.creek,ss(-62,-12,z));if(phase<2){spine(ez);eelU.dim.value=phase?ss(9.5,5.5,pt):1-ss(.25,.8,L.k)}eel.visible=phase<2&&eelU.dim.value>.01;
  if(z<20&&phase===0)say('eel','An eel is leaving home','She lived in this creek for years. Tonight she swims out to sea.');if(used>2.5||z<2)$('how').style.opacity=0;
  // her wake lights up in the dark
  glow+=((t-lastOn<.3?1:0)-glow)*Math.min(1,dt*(t-lastOn<.3?1.1:1.4));const dark=1-ss(.10,.5,(.30+1.05*U.day.value)*Math.exp(P.y/25));if(phase<2&&t-lastS>.045){lastS=t;const b=B[BN-3];if((phase||dark>.02)&&eelU.dim.value>.1){spark(b.x,b.y,b.z,1+(dark>.5)+(dark>.3)+phase*2,.55,(phase?1.6:dark*.95)*(1-U.creek.value*.6));if(wake>.5&&!(z<-404)&&Math.random()<.5)spark(P.x+(Math.random()-.5)*2.4,P.y+(Math.random()-.5)*1.6,P.z-3.2,1,.7,dark*.8)}}
@@ -260,7 +275,7 @@ function story(dt){pt+=dt;const t=U.t.value,z=P.z,e=(u,v,s=1.2)=>u.value+=(v-u.v
  minnows.m.visible=z>-75&&phase===0;minnows.un.amt.value=ss(-72,-45,z);const r=ss(-262,-292,z)*ss(-372,-338,z);lantern.m.visible=climb.visible=r>.01&&phase===0;lantern.un.amt.value=r;climb.material.uniforms.amt.value=Math.max(r,0);
  // the shark crosses between you and the light
  if(shT<0&&z<-104&&z>-150&&phase===0){shT=0;shU.gl.value=0;shU.c=new V(P.x,0,P.z-30)}if(shT>=0&&shT<11){shT+=dt;shark.visible=shT<10.5;const c=shU.c,s0=shT*3.6-11.5;for(let i=0;i<BN;i++){const s=s0-i/(BN-3)*6.4,f=i/BN;shU.bone.value[i].set(c.x-s,-4.6-Math.cos(s*.13)*.8,c.z-Math.cos(s*.11)*5+Math.sin(f*5-shT*3.4)*.5*f*f)}if(shT>4)say('shark','The sun is up, and so are the hunters','Hide in the dark with her. Swim down!')}else if(H.u<0)shark.visible=false;
- if(phase===0&&H.u<0){if(H.i===0&&z<-140&&z>-160)H.i=1,lunge(0,1);else if(H.i<2&&z<-166&&z>-185)H.i=2,lunge(0,-1);else if(H.i<3&&z<-418)H.i=3,lunge(1,1);else if(H.i===3&&z<-438)H.i=4,lunge(1,-1)}hunt(dt);
+ if(phase===0&&H.u<0&&!L.on){if(H.i===0&&z<-140&&z>-160)H.i=1,lunge(0,1);else if(H.i<2&&z<-166&&z>-185)H.i=2,lunge(0,-1);else if(H.i<3&&z<-418)H.i=3,lunge(1,1);else if(H.i===3&&z<-438&&z>-448)H.i=4,lunge(1,-1)}hunt(dt);
  if(z<-405&&phase===0)say('glow','Shh. Something is hunting','Swimming makes the water glow. Let go, and glide in the dark.');
  jU.m.visible=z<-165&&z>-300;if(jU.m.visible)for(let i=0;i<JN;i++){const j=jel[i];if(Math.abs(ez-j.p.z)<.5&&i%4===0)flash(i,.5);else if(P.distanceTo(j.p)<2)flash(i)}
  if(z<-202&&phase===0)say('jelly','A crown jelly','Touch it! When it is bothered, it flashes a ring of light.');
@@ -272,12 +287,12 @@ function story(dt){pt+=dt;const t=U.t.value,z=P.z,e=(u,v,s=1.2)=>u.value+=(v-u.v
  if(phase===0&&z<LOST){go(1);said.add('weed')}
  if(phase===1){if(pt>6)say('lost','She is gone','Nobody has ever seen where she goes. Not even scientists.');leafU.amt.value=ss(10,17,pt);if(pt>14.5)say('baby','But look. Baby eels!','They drift up from the same deep place, as clear as glass.');if(pt>23)go(2)}leaves.visible=leafU.amt.value>0&&phase<3;
  storm.visible=phase>1;stU.ro.value+=dt*(calm?.08:.24);if(phase>2){const q=Math.sin(t*1.7)*Math.sin(t*.63+2);stU.fl.value=calm?0:q>.75?.6:0}
- if(phase===3&&pt>2.5)say('storm','A storm is starting to spin','Warm sea water feeds it, and the wind is pulling you in.');if(phase===4&&pt>15&&$('end').hidden){$('end').hidden=false;$('extra').textContent=(met.size>=5?'A giant squid came to see your lights. ':'Something huge comes to look if you touch enough crown jellies. ')+(used>12?bumps?'Next time, can you slip past every shark?':'And no shark ever touched you!':'');$('say').classList.remove('on');sayT=0;speak('You followed an eel to where the storms spin.')}
+ if(phase===3&&pt>2.5)say('storm','A storm is starting to spin','Warm sea water feeds it, and the wind is pulling you in.');if(phase===4&&pt>15&&$('end').hidden){$('end').hidden=false;$('extra').textContent=(met.size>=5?'A giant squid came to see your lights. ':'Something huge comes to look if you touch enough crown jellies. ')+(used>12?L.n?'She got away from you this time. Can you stay with her the whole way?':'And you never lost her, all the way to the end!':'');$('say').classList.remove('on');sayT=0;speak('You followed an eel to where the storms spin.')}
  if(sayT>0&&(sayT-=dt)<=0)$('say').classList.remove('on');
- if(A){const u=phase<3?1:0,d=ss(-3,-50,P.y);const mv=t-lastOn<.3?1:0;set(G.deep,u*(.13+.10*d));set(G.rush,u*(.03+.10*mv+.05*ss(-60,-70,z)*ss(-108,-98,z)+.07*ss(-130,-150,z)*ss(-192,-176,z)+.03*Math.sin(t*.55)));set(G.top,u?0:.15,u?.12:.4);if(u)bubbles(t,mv);set(G.wind,phase>2?.10+.34*ss(1,10,phase===4?10:pt):0);set(G.pad,u*(.035+.07*Math.max(d,ss(-284,-320,z)*ss(-480,-440,z),phase===1?1:0)),1.5)}}
+ if(A){const u=phase<3?1:0,d=ss(-3,-50,P.y);const mv=t-lastOn<.3?1:0;set(G.deep,u*(.13+.10*d));set(G.rush,u*(.03+.10*mv+.05*ss(-60,-70,z)*ss(-108,-98,z)+.07*ss(-130,-150,z)*ss(-192,-176,z)+.03*Math.sin(t*.55)));set(G.top,u?0:.15,u?.12:.4);if(u)bubbles(t,mv);set(G.wind,phase>2?.10+.34*ss(1,10,phase===4?10:pt):0);set(G.pad,u*(.035+.07*Math.max(d,ss(-284,-320,z)*ss(-480,-440,z),phase===1?1:0))*(1-.8*L.k),1.5)}}
 function draw(){const t=U.t.value;surf.material.uniforms.at.value.set(P.x,P.z);cam.position.copy(P);if(!calm&&phase<2)cam.position.y+=Math.sin(t*1.3)*.04;cam.rotation.set(pit,yaw,calm?0:phase<2?roll-lx*.12+Math.sin(t*.7)*.012:phase===3?Math.sin(t*.9)*.03:0);cam.updateMatrixWorld();R.info.reset();R.render(S,cam)}
 let last=0,ac=0,fr=0,wait=0;function tick(dt){if(!$('true').hidden)return;U.t.value+=dt;move(dt);story(dt)}
 function loop(n){const dt=Math.min(.05,(n-last)/1000||.016);if(n-last<400)ac+=n-last,fr++;last=n;tick(dt);draw();if(ac>700){const f=fr/ac*1000;if(Q.has('stats')){$('st').hidden=false;$('st').textContent=`${Math.round(f)} frames a second, ${Math.round(sc/cap*100)}% sharp, ${Math.round(R.info.render.triangles/1000)}k triangles, ${R.info.render.calls} draw calls`}if(auto&&n>2500){if(f<46&&sc>.5){sc=Math.max(.5,sc*.86);wait=8;size()}else if(f>57&&sc<cap&&--wait<0){sc=Math.min(cap,sc*1.08);wait=8;size()}}ac=fr=0}requestAnimationFrame(loop)}
-window.EX={get snd(){return[A,G]},met,H,stormG:storm,get bumps(){return bumps},get sq(){return sq},storm:STORM,P,K,U,R,B,TU,jel,said,tick,draw,cam,jump,start(){started=true},hold(x,y){hold=x===undefined?null:{id:-1,x,y,m:0}},get s(){return{phase,pt,ez,sp,wake,yaw,pit}}};
+window.EX={L,lose,trP,get snd(){return[A,G]},met,H,stormG:storm,get bumps(){return bumps},get sq(){return sq},storm:STORM,P,K,U,R,B,TU,jel,said,tick,draw,cam,jump,start(){started=true},hold(x,y){hold=x===undefined?null:{id:-1,x,y,m:0}},get s(){return{phase,pt,ez,sp,wake,yaw,pit}}};
 spine(ez);draw();if(!Q.has('still'))requestAnimationFrame(loop);$('load').style.opacity=0;window.DONE=1;
 })().catch(e=>{console.error(e.stack);document.getElementById('load').textContent='This device could not load the ride: '+e.message;window.DONE=2});

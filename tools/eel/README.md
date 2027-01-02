@@ -9,3 +9,5 @@ Add `?stats` to the address to see speed, or `?at=-200` to start partway: Gulf S
 `-z` is southeast, from South Carolina to the southwest Sargasso Sea. `sunAt` moves the sun to match.
 
 The extra things to do are for people who steer. A shark (`lunge`, `hunt`) aims at you only if it can see you: by day unless you dive well below the eel's path, at night only while your swimming makes the water glow. Someone who never touches the screen is never hit. Touching five jellies brings the giant squid.
+
+You can lose the eel (`lose`, `losing`, `find`) by getting bumped or by wandering well off her path. She leaves a trail; catching six of its big lights finds her. Otherwise she drifts back by herself within about 13 seconds. There is room to stray near the turtles and while diving from the shark.
