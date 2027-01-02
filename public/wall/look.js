@@ -23,26 +23,31 @@
       `uniform sampler2D a,b;uniform float m,t,white,flash,glow,warp;uniform vec3 mist;uniform vec2 at;varying vec2 u;
       void main(){vec2 w=u+step(.215,u.y)*warp*.0035*vec2(sin(t*.7+u.y*23.)+sin(t*.43+u.x*31.),sin(t*.6+u.x*27.));
       vec3 c=mix(texture2D(a,w).rgb,texture2D(b,w).rgb,m);float l=dot(c,vec3(.33));vec2 d=(u-at)*vec2(2.27,1.);
-      c+=vec3(.62,.72,1.)*flash*exp(-dot(d,d)*26.)*(.16+1.5*l);d=(u-vec2(.5,.27))*vec2(2.27,1.);c+=vec3(1.,.97,.88)*glow*exp(-dot(d,d)*14.)*(.25+l);
+      vec3 k=vec3(.58,.72,1.1)*flash*(exp(-dot(d,d)*16.)*(.2+2.8*l*l)+.22*l);c=1.-(1.-c)*exp(-k);d=(u-vec2(.5,.27))*vec2(2.27,1.);c+=vec3(1.,.97,.88)*glow*exp(-dot(d,d)*14.)*(.25+l);
       gl_FragColor=vec4(mix(c,mist,white),1.);}`,
       { a: { value: views[0] }, b: { value: views[1] }, m: { value: 0 }, glow: { value: 0 }, warp: { value: 1 }, at: { value: new T.Vector2(.4, .5) } }, { depthWrite: false, depthTest: false, side: T.DoubleSide })); far.renderOrder = -10; far.frustumCulled = false; sc.add(far);
 
     // The sea. Red and green in the picture are its slope, blue is foam. Two sizes of wave slide across each other.
     const sg = new T.PlaneGeometry(6000, 6000); sg.rotateX(-Math.PI / 2);
     const sea = new T.Mesh(sg, mat('varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-      `precision highp float;uniform sampler2D map;uniform vec3 haze,deep,shine,mist;uniform float see,t,white,foam;varying vec3 p;
+      `precision highp float;uniform sampler2D map;uniform vec3 haze,deep,shine,mist;uniform float see,t,white,foam,flash;varying vec3 p;
       void main(){vec3 e=cameraPosition-p;float d=length(e);e/=d;vec3 a=texture2D(map,p.xz/180.+vec2(-t*.022,t*.006)).rgb,b=texture2D(map,p.zx/67.+vec2(t*.02,-t*.05)).rgb;
       float k=1./(1.+d*d*.0000022);vec2 s=((a.rg-.5)*1.1+(b.rg-.5)*.5)*k;vec3 n=normalize(vec3(-s.x,1.,-s.y));float f=.03+.97*pow(1.-max(dot(n,e),0.),4.);
       vec3 c=mix(deep*(.8+.9*a.g),shine,min(f*1.15,.85));float w=clamp(a.b*(.45+b.b*1.3)+b.b*.16,0.,1.)*foam;c=mix(c,shine*1.25,w*mix(.55,1.,k));
-      float g=exp(-pow(d/see,1.6));c=mix(haze,c,g);gl_FragColor=vec4(mix(c,mist,white),1.);}`,
+      float g=exp(-pow(d/see,1.6));c=mix(haze,c,g)+flash*vec3(.07,.085,.12)*(.4+f*3.);gl_FragColor=vec4(mix(c,mist,white),1.);}`,
       { map: { value: seaT }, deep: { value: V() }, shine: { value: V() }, foam: { value: 1 } })); sea.position.y = -46; sea.frustumCulled = false; sc.add(sea);
+
+    // Forked lightning, far off between the clouds. A new jagged path is drawn for each strike.
+    const ZN = 64, zp = new Float32Array(ZN * 12), zq = new Float32Array(ZN * 8), zg = new T.BufferGeometry(), zi = []; for (let i = 0; i < ZN; i++) zi.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); zg.setAttribute('position', new T.BufferAttribute(zp, 3)); zg.setAttribute('k', new T.BufferAttribute(zq, 2)); zg.setIndex(zi);
+    const fork = new T.Mesh(zg, mat('attribute vec2 k;varying vec2 q;void main(){q=k;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', 'uniform float glow,white;varying vec2 q;void main(){float e=q.x*q.x,a=(exp(-e*90.)+.30*exp(-e*7.)*(1.-e))*q.y*glow*(1.-white);gl_FragColor=vec4(vec3(.80,.87,1.)*a,1.);}', { glow: { value: 0 } }, { transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide })); fork.frustumCulled = false; fork.visible = false; fork.renderOrder = -5; sc.add(fork);
+    function strike(az) { let n = 0; const run = (x, y, dx, k, steps, drop, wide) => { for (let i = 0; i < steps && n < ZN; i++, n++) { const nx = x + dx + (rnd() - .5) * 20, ny = y - drop * (.7 + .6 * rnd()), l = Math.hypot(nx - x, ny - y), ex = -(ny - y) / l * wide, ey = (nx - x) / l * wide, k2 = k * (drop < 11 ? 1 - .8 * (i + 1) / steps : 1), k1 = k * (drop < 11 ? 1 - .8 * i / steps : 1); zp.set([x + ex, y + ey, 0, x - ex, y - ey, 0, nx + ex, ny + ey, 0, nx - ex, ny - ey, 0], n * 12); zq.set([1, k1, -1, k1, 1, k2, -1, k2], n * 8); if (drop > 11 && i > 3 && i % 4 === 0) kids.push([nx, ny, (rnd() < .5 ? -1 : 1) * (9 + 8 * rnd())]); x = nx; y = ny; } }, kids = []; run((rnd() - .5) * 60, 330, (rnd() - .5) * 5, 1, 26, 14, 7); for (const [x, y, dx] of kids) run(x, y, dx, .55, 8, 9, 4.5); zp.fill(0, n * 12); zg.attributes.position.needsUpdate = zg.attributes.k.needsUpdate = true; fork.userData.az = az; }
 
     // Loose cloud: big pieces on both sides that stay put, and thin scud that races past with the wind.
     const NP = 50, NM = 16, N = NP + NM, ps = []; for (let i = 0; i < N; i++) { const thin = i >= NP, side = i % 2 ? 1 : -1; ps.push({ thin, x: thin ? rnd() * 240 - 120 : side * (72 + 42 * rnd() + (i % 5 ? 0 : 14)), y: thin ? rnd() * 50 - 26 : -30 + 76 * rnd(), z: (thin ? i - NP : i) * 420 / (thin ? NM : NP), r: thin ? 20 + 20 * rnd() : 26 + 26 * rnd(), cell: thin ? 6 + i % 2 : (i * 7) % 6, rot: thin ? (rnd() - .5) * .3 : (rnd() - .5) * 1.4, k: .7 + .6 * rnd() }); }
     const pg = new T.InstancedBufferGeometry(); pg.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); pg.setIndex([0, 1, 2, 0, 2, 3]); const ia = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4), ib = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4); ia.usage = ib.usage = T.DynamicDrawUsage; pg.setAttribute('a', ia); pg.setAttribute('b', ib);
     const puffs = new T.Mesh(pg, mat(`attribute vec4 a,b;uniform float see;varying vec2 u;varying float al,g;void main(){vec4 v=viewMatrix*vec4(a.xyz,1.);float s=sin(b.y),c=cos(b.y);vec2 q=mat2(c,s,-s,c)*(position.xy*vec2(1.25,1.));v.xy+=q*a.w;
       float d=-v.z;al=b.z*smoothstep(3.,34.,d)*(1.-smoothstep(330.,400.,d));g=exp(-pow(d/(see*1.5),1.6));float i=b.x;u=(vec2(mod(i,4.),1.-floor(i/4.))+position.xy*.49+.5)*vec2(.25,.5);gl_Position=projectionMatrix*v;}`,
-      'uniform sampler2D map;uniform vec3 haze,tint,mist;uniform float white,flash;varying vec2 u;varying float al,g;void main(){vec4 c=texture2D(map,u);c.rgb=mix(haze,c.rgb*(tint+flash*vec3(.16,.19,.27)),g);gl_FragColor=vec4(mix(c.rgb,mist,white),c.a*al);}',
+      'uniform sampler2D map;uniform vec3 haze,tint,mist;uniform float white,flash;varying vec2 u;varying float al,g;void main(){vec4 c=texture2D(map,u);c.rgb=mix(haze,c.rgb*(tint+flash*vec3(.30,.36,.48)),g);gl_FragColor=vec4(mix(c.rgb,mist,white),c.a*al);}',
       { map: { value: puffT }, tint: { value: V() } }, { transparent: true, depthWrite: false })); puffs.frustumCulled = false; puffs.renderOrder = 1; sc.add(puffs);
 
     // Spray torn along by the wind (long where it blows hard, so you can see a gust coming), then rain close by.
@@ -86,10 +91,10 @@
     const rings = S.DROPS.map(([z, x]) => { const m = new T.Mesh(new T.PlaneGeometry(24, 24), new T.MeshBasicMaterial({ map: halo, transparent: true, depthWrite: false, fog: false, side: T.DoubleSide })); m.position.set(x, 1, -z); m.renderOrder = 2; sc.add(m); return m; });
     const falls = S.DROPS.map(() => { const J = Join(), t = [0, 3.1, 0], c = [[1.1, 2, 1.1], [1.1, 2, -1.1], [-1.1, 2, -1.1], [-1.1, 2, 1.1]]; c.forEach((a, i) => { J.add(tri(t, a, c[(i + 1) % 4]), null, i % 2 ? '#f3efe6' : '#f07a24'); J.add(...rod(V(...a), V(0, .5, 0), .018, 3), '#cfd6d9'); }); J.add(...rod(V(0, -.7, 0), V(0, .5, 0), .14, 8), '#f4f6f6'); const m = J.mesh(); m.visible = false; sc.add(m); return m; });
 
-    let flash = 0, bolt = 0, next = 4, thunder = null, lite = 0; const H = V(), col = new T.Color(), order = ps.map((_, i) => i), a3 = (k, i, j, t) => V(...STAGE[i][k]).lerp(V(...STAGE[j][k]), t);
+    let flash = 0, bolt = 0, next = 4, thunder = null, lite = 0, hits = 0; const H = V(), col = new T.Color(), order = ps.map((_, i) => i), a3 = (k, i, j, t) => V(...STAGE[i][k]).lerp(V(...STAGE[j][k]), t);
     return {
       ready: Promise.all(jobs).then(() => { for (const t of [...views, puffT, seaT, cloth, halo]) gl.initTexture(t); }), onThunder(f) { thunder = f; }, set lite(v) { lite = v; pg.instanceCount = v ? Math.round(N * .6) : N; }, get lite() { return lite; },
-      reset() { tail.forEach((p, i) => p.set(0, 0, i)); flash = 0; bolt = 0; next = 4; pods.forEach(p => p.visible = true); rings.forEach(r => { r.visible = true; r.material.opacity = 1; }); falls.forEach(f => f.visible = false); },
+      reset() { tail.forEach((p, i) => p.set(0, 0, i)); flash = 0; bolt = 0; next = 1; hits = 0; fork.visible = false; pods.forEach(p => p.visible = true); rings.forEach(r => { r.visible = true; r.material.opacity = 1; }); falls.forEach(f => f.visible = false); },
       regrow(s) { tail.forEach((p, i) => p.set(s.x, 0, -s.z + i)); },
       drop(i, s) { rings[i].material.opacity = .22; pods[i].visible = false; falls[i].visible = true; falls[i].position.set(s.x, -2, -s.z); },
       // s: the rules' state. o: {t, dt, u, w, level, white, bright, shake, burst, sx}
@@ -101,8 +106,10 @@
         f.glow.value = .75 * ss(1290, 1500, z) * (1 - bright); f.warp.value = 1 - bright; far.position.copy(cam.position); far.position.y = 0; 
         H.copy(a3('haze', i, j, m)); U.haze.value.copy(H); U.see.value = mix(STAGE[i].see, STAGE[j].see, i === 2 ? m * m : m); sea.material.uniforms.deep.value.copy(a3('deep', i, j, m)); sea.material.uniforms.shine.value.copy(a3('shine', i, j, m)); sea.material.uniforms.foam.value = mix(1, .45, bright); puffs.material.uniforms.tint.value.copy(a3('puff', i, j, m)); sea.position.x = cam.position.x; sea.position.z = cam.position.z;
         H.lerp(U.mist.value, U.white.value); sc.fog.color.setRGB(H.x, H.y, H.z, T.SRGBColorSpace); sc.fog.near = 25 * (1 - white); sc.fog.far = mix(U.see.value * 1.9, 60, white); hemi.intensity = mix(STAGE[i].sky, STAGE[j].sky, m) + flash * .6; sun.intensity = mix(STAGE[i].sun, STAGE[j].sun, m);
-        // Lightning glows inside the cloud and fades slowly. It never strobes.
-        if (!still && !calm && z > 420 && (next -= dt) < 0) { next = 6 + 5 * rnd(); bolt = .001; f.at.value.set(.18 + .64 * rnd(), .34 + .3 * rnd()); if (thunder) thunder(f.at.value.x * 2 - 1); } if (bolt > 0) { bolt += dt; flash = bolt < .28 ? ss(0, .28, bolt) : Math.exp(-(bolt - .28) * 1.9); if (bolt > 4) bolt = flash = 0; } if (calm) flash *= Math.exp(-dt * 3); U.flash.value = flash * .9;
+        // Lightning swells once and fades slowly, never closer together than 3 seconds, so it does not strobe. Every other strike is a fork you can see.
+        if (!calm && z > 90 && (next -= dt) < 0) { next = 3 + 2.2 * rnd(); const near = hits++ % 2 === 0, half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect), az = (near ? .25 + .5 * rnd() : .2 + .8 * rnd()) * half * (rnd() < .5 ? -1 : 1); if (thunder) thunder(az / half, near); if (!still) { bolt = .001; f.at.value.set(.5 + az * 180 / Math.PI / 170, near ? .42 : .34 + .3 * rnd()); fork.visible = near; if (near) strike(az); } }
+        if (bolt > 0) { bolt += dt; flash = bolt < .12 ? ss(0, .12, bolt) : Math.exp(-(bolt - .12) * 2.1); fork.material.uniforms.glow.value = ss(0, .07, bolt) * Math.exp(-Math.max(0, bolt - .2) * 3.4); if (bolt > 2.6) { bolt = flash = 0; fork.visible = false; } } if (calm) { flash *= Math.exp(-dt * 3); fork.visible = false; } U.flash.value = flash;
+        if (fork.visible) { const a = fork.userData.az; fork.position.set(cam.position.x + 560 * Math.sin(a), -4, cam.position.z - 560 * Math.cos(a)); fork.rotation.y = -a; }
         // the kite: its cloth ripples more in stronger wind
         const bob = Math.sin(t * 1.7) * .35 + shake * Math.sin(t * 23) * .22; kite.position.set(sx, bob, -z); kite.rotation.set(0, -(s.head + (sw ? s.st * 3 : 0)), 0); kite.rotateZ(-cl(u * .55 + s.turn * .18, -1.1, 1.1));
         const wp = wg.attributes.position, am = .018 + Math.abs(w) * .0016 + shake * .03; for (let n = 0, k = 0; n < base.length; n += 3, k++) { const e = (k % (B + 1)) / B, a = Math.abs(base[n]) / 3.5; wp.array[n + 1] = base[n + 1] + am * (e * e * 1.6 + .25) * (.3 + a) * Math.sin(t * 27 - e * 5 + a * 6 * Math.sign(base[n])) + a * a * Math.abs(w) * .009; } wp.needsUpdate = true;
