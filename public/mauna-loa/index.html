@@ -16,6 +16,8 @@ body{background:#8fb3d4;color:#10262e;font:16px/1.42 Overpass,system-ui,sans-ser
 @media(pointer:coarse){#stick{display:block}}
 @media(max-height:500px){#card{width:300px;padding:10px 14px;left:auto;right:16px}#card .s{display:none}#stick{bottom:24px}}
 @media(max-width:360px){#card{padding:12px 14px}#card h1{font-size:19px;margin-bottom:4px}#card p{font-size:14px;line-height:1.35;margin-bottom:6px}#card .s{font-size:12px}}
+@media(max-width:600px){#st{min-width:0}#st div+div{display:none}#how{max-width:calc(100vw - 168px)}}
+@media(max-width:360px){#how{font-size:13px;line-height:1.3;padding:8px 12px}}
 </style></head><body>
 <div id="v" tabindex="0" aria-label="Mauna Loa. Walk with W A S D or the arrow keys, drag to look around"></div>
 <div id="how">Drag to look. Walk with W A S D or the arrow keys.</div>
@@ -23,4 +25,4 @@ body{background:#8fb3d4;color:#10262e;font:16px/1.42 Overpass,system-ui,sans-ser
 <div id="stick"><i></i></div>
 <div id="card"><h1 id="h">Walk one year of air</h1><p id="t">Each step is a month at Mauna Loa in 2025. The taller the step, the more carbon dioxide was in the air. Climb up from either end.</p><p class="s">NOAA Global Monitoring Laboratory, monthly means. Step height is exaggerated. Ground and color from USGS surveys.</p></div>
 <div id="load">Loading Mauna Loa…</div>
-<script src="../three.min.js"></script><script src="real.js"></script><script src="../home.js" data-place="mauna-loa"></script></body></html>
+<script src="../three.min.js"></script><script src="../ring.js"></script><script src="real.js"></script><script src="../home.js" data-place="mauna-loa"></script></body></html>
