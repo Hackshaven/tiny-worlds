@@ -23,7 +23,7 @@
     const master = gain(0), comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.release.value = .3; const duck = gain(1); master.connect(comp).connect(duck).connect(out);
     // Chimes and thunder skip the storm's volume control, so the wind can never bury them, and the wind dips for a moment under them.
     const fx = gain(0), lim = ac.createDynamicsCompressor(); lim.threshold.value = -8; lim.ratio.value = 12; lim.attack.value = .002; fx.connect(lim).connect(out);
-    const dip = (t, to, hold, back) => { duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(to, t, .03); duck.gain.setTargetAtTime(1, t + hold, back); };
+let dips = []; const dip = (t, to, hold) => dips.push([t, t + hold, to]); // the wind's volume is set afresh on every frame, so a dip can never leave it stuck low
     const roarF = filt('lowpass', 260, .4), roar = gain(), bodyF = filt('bandpass', 420, .7), body = gain(), bodyP = pan(), rainF = filt('highpass', 3200, .5), rain = gain(), tap = gain(), flapF = filt('bandpass', 260, .8), flapG = gain(), flapS = loop(flap, .15), air = gain(), airF = filt('bandpass', 700, .4);
     const P = loop(pink, .5); P.connect(roarF).connect(roar).connect(master); P.connect(bodyF).connect(body).connect(bodyP).connect(master); P.connect(airF).connect(air).connect(master);
     const wh = [1, 1.47].map((r, i) => { const f = filt('bandpass', 700, 16), g = gain(), p = pan(); if (p.pan) p.pan.value = i ? .5 : -.5; P.connect(f).connect(g).connect(p).connect(master); return { r, f, g }; });
@@ -34,14 +34,14 @@
     return {
       // wind now, wind a moment ahead, lean -1..1, rain 0..1, and whether you are swept away or through
       set({ on, w, ahead, lean, wet, swept, calm, t }) {
-        const k = Math.min(1, w / 33), tc = calm ? .28 : .11, c = calm ? 0 : 1; to(master.gain, on ? .5 : 0, .08); to(fx.gain, on ? 1 : 0, .03);
+        const k = Math.min(1, w / 33), tc = calm ? .28 : .11, c = calm ? 0 : 1; to(master.gain, on ? .5 : 0, .08); to(fx.gain, on ? 1 : 0, .03); const T = ac.currentTime; dips = dips.filter(d => d[1] > T); const low = Math.min(1, ...dips.filter(d => d[0] <= T).map(d => d[2])); to(duck.gain, low, low < 1 ? .03 : .4);
         to(roar.gain, c * (.09 + .95 * k * k + (swept ? .5 : 0)), tc); to(roarF.frequency, 170 + 420 * k, .2); to(body.gain, c * (.05 + .75 * Math.pow(k, 1.6) + Math.max(0, ahead - w) * .012 + (swept ? .5 : 0)), tc); to(bodyF.frequency, 300 + 760 * k + (swept ? 300 : 0), .14); to(bodyP.pan, Math.max(-.75, Math.min(.35, -(ahead - w) * .06)), .1);
         wh.forEach((h, i) => { to(h.f.frequency, (480 + 720 * k) * h.r * (1 + .07 * Math.sin(t * (1.3 + i) + i * 2)), .09); to(h.g.gain, c * Math.max(0, k - .28) * (i ? .8 : 1.3) * (1 + .5 * Math.sin(t * (2.1 + i * .7))), .12); });
         to(rain.gain, c * wet * (.05 + .07 * k), .2); to(tap.gain, c * wet * .24, .2); to(flapG.gain, c * (.10 + .5 * Math.abs(lean) * k + .3 * k * k), .08); flapS.playbackRate.setTargetAtTime(.8 + .6 * k, ac.currentTime, .15); to(hum.gain, calm ? .05 : .085, .3); to(air.gain, calm ? .045 : 0, .8); },
 // A close strike cracks loudly soon after the flash. A far one rolls in later and duller.
-      thunder(side, near) { const s = ac.createBufferSource(), g = gain(near ? .85 : .6), p = pan(), f = filt('lowpass', near ? 5200 : 900, .3), t = ac.currentTime + (near ? .35 + Math.random() * .3 : 1.1 + Math.random() * .7); s.buffer = boom; s.playbackRate.value = (near ? .9 : .7) + Math.random() * .25; if (p.pan) p.pan.value = side * .6; s.connect(f).connect(g).connect(p).connect(fx); s.start(t, near ? 0 : .25); dip(t, near ? .5 : .7, .5, .5); },
+      thunder(side, near) { const s = ac.createBufferSource(), g = gain(near ? .85 : .6), p = pan(), f = filt('lowpass', near ? 5200 : 900, .3), t = ac.currentTime + (near ? .35 + Math.random() * .3 : 1.1 + Math.random() * .7); s.buffer = boom; s.playbackRate.value = (near ? .9 : .7) + Math.random() * .25; if (p.pan) p.pan.value = side * .6; s.connect(f).connect(g).connect(p).connect(fx); s.start(t, near ? 0 : .25); dip(t, near ? .5 : .7, .5); },
       // Through a hoop: a bright three-note bell, higher each time.
-      chime(i) { dip(ac.currentTime, .4, .35, .4); [1, 1.25, 1.5, 2].forEach((m, k) => this.note([1047, 1175, 1319][i] * m, k * .075, k === 3 ? 1.5 : .8, .17)); },
+      chime(i) { dip(ac.currentTime, .4, .35); [1, 1.25, 1.5, 2].forEach((m, k) => this.note([1047, 1175, 1319][i] * m, k * .075, k === 3 ? 1.5 : .8, .17)); },
       note(f, t0, len, v) { const t = ac.currentTime + t0; for (const [m, a] of [[1, 1], [2.01, .28], [3.02, .1]]) { const o = ac.createOscillator(), g = gain(0); o.frequency.value = f * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + len / m); o.connect(g).connect(fx); o.start(t); o.stop(t + len); } } };
   };
   root.Storm.warm = () => { const jobs = Object.keys(MAKE).flatMap(n => Array.from({ length: MAKE[n][1] }, (_, c) => [n, c])), go = () => { const j = jobs.shift(); if (j) { part(...j); setTimeout(go, 60); } }; setTimeout(go, 300); };
