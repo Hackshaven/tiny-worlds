@@ -30,8 +30,9 @@ const PLACES=[
  {id:'cabo',n:'Cabo Verde',at:[15.5,-24],isl:[80,22],to:'dust',act:'Follow the dust',p:'Dust from the Sahara blows past these islands and out to sea. Follow it through the ring.'},
  {id:'hur',n:'Hurricane coast',at:[27.6,-81.3],isl:[90,3],p:'The other end of the ripple\'s journey.',w:'Fly the P-3 into the storm you followed, then make the forecast.'},
  {id:'pole',n:'South Pole',at:[-89.6,0],p:'Cold, dry and very far from everything, which makes this some of the cleanest air on Earth.',w:'Drill an ice core and read old air. Winter over with the crew. Walk around the world in ten steps.',off:1},
- {id:'creek',n:'An eel’s creek',at:[33.325,-79.175],to:'eel',act:'Follow the eel',p:'An eel is slipping down this South Carolina creek on her way to the sea. Follow her through the ring.'}];
-PLACES.forEach(p=>{p.q=at(...p.at);p.cr=Math.cos((p.isl?p.isl[0]*2.6:90)/R)});
+ {id:'creek',real:1,way:-2.356,rail:[-95,-5],n:'An eel’s creek',at:[33.325,-79.175],to:'eel',act:'Follow the eel',p:'An eel is slipping down this South Carolina creek on her way to the sea. Follow her through the ring.'}];
+// The side you arrive from, as a direction out from the middle: x east, z south
+PLACES.forEach(p=>{p.q=at(...p.at);p.e=east(p.q);p.s=new V().crossVectors(p.e,p.q);const w=p.way??.3;p.door={x:Math.sin(w),z:Math.cos(w)};p.cr=Math.cos((p.isl?p.isl[0]*2.6:90)/R)});
 let HM=null,LC=null;const W=720,H=360;// height in metres and land colour, on the park map
 const dist=(a,b)=>2*R*Math.asin(clamp(a.distanceTo(b)/2));
 const bs=t=>{const a=1-t;return[a*a*a/6,(3*t*t*t-6*t*t+4)/6,(3*a*a*a-6*a*a+4)/6,t*t*t/6]};
@@ -41,11 +42,12 @@ function base(q){const [la,lo]=latlon(q),x=(lo+180)*2-.5,y=(90-la)*2-.5,i=Math.f
   h+=n*(h>0?.5+h*.16:.5)*sst(.4,3,Math.abs(h));
   for(const p of PLACES)if(p.isl&&q.dot(p.q)>p.cr){const d=dist(q,p.q),[r,t]=p.isl,f=d/r;h=Math.max(h,f<1?1.8*sst(1,.8,f)+(t-1.8)*Math.pow(Math.max(0,1-f/.86),1.2)*(1+.1*n):-7*sst(1,2.2,f)*1.3)}
   return h}
-function height(q){let h=base(q);for(const p of PLACES)if(p.pad!==undefined&&q.dot(p.q)>p.padc){const d=dist(q,p.q);h=mix(p.pad,h,sst(p.padr,p.padr+26,d))}return h}
-function setPads(){for(const p of PLACES){p.padr=p.isl?Math.min(40,p.isl[0]*.42):44;p.padc=Math.cos((p.padr+26)/R);p.pad=p.id==='reef'?-2.3:Math.max(2.4,base(p.q)*(p.isl&&p.isl[1]>30?.86:1))}}
+const CREEK=PLACES.find(p=>p.real),CREEKC=Math.cos(125/R);
+function height(q){let h=base(q);if(q.dot(CREEK.q)>CREEKC){const x=q.dot(CREEK.e)*R,z=q.dot(CREEK.s)*R,d=CREEK.door;h=mix(MARSH.ground(x*d.z-z*d.x,x*d.x+z*d.z),h,sst(96,122,Math.hypot(x,z)))}for(const p of PLACES)if(p.pad!==undefined&&!p.real&&q.dot(p.q)>p.padc){const d=dist(q,p.q);h=mix(p.pad,h,sst(p.padr,p.padr+26,d))}return h}
+function setPads(){for(const p of PLACES){if(p.real){p.padr=116;p.padc=2;p.treec=Math.cos(270/R);p.pad=0;continue}p.padr=p.isl?Math.min(40,p.isl[0]*.42):44;p.padc=Math.cos((p.padr+26)/R);p.pad=p.id==='reef'?-2.3:Math.max(2.4,base(p.q)*(p.isl&&p.isl[1]>30?.86:1))}}
 
 /* The unrolling, in script and in the shader. Both must agree */
-const U={B:{value:new THREE.Matrix3()},k:{value:0},t:{value:0},data:{value:0},hm:{value:null},sm:{value:null}};
+const U={B:{value:new THREE.Matrix3()},k:{value:0},t:{value:0},data:{value:0},hm:{value:null},sm:{value:null},mq:{value:new V()},mr:{value:0},mw:{value:0}};
 const EPS=1e-3;
 function local(q,h,F,o){const x=q.dot(F.e),y=q.dot(F.p),z=q.dot(F.s),l=Math.hypot(x,z),th=Math.atan2(l,y),k=Math.max(U.k.value,EPS),a=k*th,r=(R/k+h)*Math.sin(a),i=l>1e-9?r/l:0;return o.set(x*i,h*Math.cos(a)-R/k*2*Math.sin(a/2)**2,z*i)}
 const BEND=`uniform mat3 B;uniform float k;varying float vTh;varying vec3 vDir;
@@ -57,9 +59,11 @@ vec3 bendP(){float K=${R.toFixed(1)}/bk,s=sin(ba*.5);return vec3(bU.x*(K+bh),bh*
 `;
 function rolled(m,frag){m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader=BEND+s.vertexShader.replace('#include <beginnormal_vertex>','bend(position);vec3 objectNormal=bendN(normal);').replace('#include <begin_vertex>','vec3 transformed=bendP();');
   // whatever is straight through the planet from you would be smeared across the whole flat view, so it isn't drawn
-  s.fragmentShader='uniform float k,t,data;uniform sampler2D hm,sm;varying float vTh;varying vec3 vDir;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(k<.985&&vTh>2.6+.5*k)discard;'+(frag||''))};return m}
+  s.fragmentShader='uniform float k,t,data,mr,mw;uniform vec3 mq;uniform sampler2D hm,sm;varying float vTh;varying vec3 vDir;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(k<.985&&vTh>2.6+.5*k)discard;'+(frag||''))};m.customProgramCacheKey=()=>'rolled'+(frag||'');return m}
 const stuff=rolled(new THREE.MeshLambertMaterial({vertexColors:true}));
-const sea=rolled(new THREE.MeshLambertMaterial({color:'#fff',transparent:true}),`{vec3 q=normalize(vDir);vec2 uv=vec2(atan(-q.z,q.x)/6.2831853+.5,asin(clamp(q.y,-1.,1.))/3.14159265+.5);
+// Where the realistic land is drawn, the simpler land and sea leave room for it
+const land=rolled(new THREE.MeshLambertMaterial({vertexColors:true}),`if(length(normalize(vDir)-mq)*${R.toFixed(1)}<mr)discard;`);
+const sea=rolled(new THREE.MeshLambertMaterial({color:'#fff',transparent:true}),`if(length(normalize(vDir)-mq)*${R.toFixed(1)}<mw)discard;{vec3 q=normalize(vDir);vec2 uv=vec2(atan(-q.z,q.x)/6.2831853+.5,asin(clamp(q.y,-1.,1.))/3.14159265+.5);
 float hh=texture2D(hm,uv).r*64.-32.,dp=smoothstep(.5,-9.,hh);vec3 c=mix(vec3(.16,.62,.62),vec3(.02,.2,.38),dp);vec3 g=q*${R.toFixed(1)};
 float w=sin(g.x*.9+t*1.3)*sin(g.z*.8+g.y*.7-t)+sin(g.y*1.7+g.x*.4+t*1.7)*.6;c+=.03*smoothstep(.7,1.5,w)*(1.-k);
 float a=(texture2D(sm,uv).r*255.-128.)/20./6.;vec3 e=a<0.?mix(vec3(.9,.88,.82),a<-.5?mix(vec3(.21,.43,.71),vec3(.014,.077,.33),(-a-.5)*2.):vec3(.21,.43,.71),a<-.5?1.:-a*2.):mix(vec3(.9,.88,.82),a>.5?mix(vec3(.87,.29,.107),vec3(.37,.007,.013),clamp((a-.5)*2.,0.,1.)):vec3(.87,.29,.107),a>.5?1.:a*2.);
@@ -83,7 +87,7 @@ function tile(f,s0,t0,w,n){const N=n+3,P=[],Hh=new Float32Array(N*N),q=new V();
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=j*M+i;ix.push(k,k+1,k+M+1,k,k+M+1,k+M)}
   const edge=(L)=>{let pv=-1,pt=-1;for(const [i,j] of L){const t=(j-1)*M+i-1,d=push(i,j,w*R*.03);if(pv>=0)ix.push(pt,d,t,pt,pv,d,pt,t,d,pt,d,pv);pv=d;pt=t}},r=[...Array(M)].map((_,i)=>i+1);
   edge(r.map(i=>[i,1]));edge(r.map(i=>[i,M]));edge(r.map(i=>[1,i]));edge(r.map(i=>[M,i]));
-  return geo(pos,nor,cl,ix)}
+  const m=geo(pos,nor,cl,ix);m.material=land;return m}
 function geo(p,n,c,ix){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));if(c)g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));if(ix)g.setIndex(ix);const m=new THREE.Mesh(g,stuff);m.frustumCulled=false;return m}
 
 /* Models are built from simple shapes in metres, x east and z south, then set down on the globe */
@@ -93,7 +97,7 @@ class Kit{constructor(){this.p=[];this.n=[];this.c=[]}
   set(q,h,into){const e=east(q),s=new V().crossVectors(e,q),o=into||{p:[],n:[],c:[]},d=new V();for(let i=0;i<this.p.length;i+=3){step(q,this.p[i],this.p[i+2],d).multiplyScalar(R+h+this.p[i+1]);o.p.push(d.x,d.y,d.z);const a=this.n[i],b=this.n[i+1],c=this.n[i+2];o.n.push(e.x*a+q.x*b+s.x*c,e.y*a+q.y*b+s.y*c,e.z*a+q.z*b+s.z*c)}for(const v of this.c)o.c.push(v);return into?o:geo(o.p,o.n,o.c)}}
 const TREE=[...Array(6)].map((_,i)=>{const k=new Kit(),h=4+i*.7;if(i<3)k.add(cyl(.2,.3,h*.4,5),'#6b4b32',0,h*.2,0).add(cone(1.7,h*.8,6),['#2f6a3f','#3a7a45','#2a5e46'][i],0,h*.7,0);else k.add(cyl(.22,.34,h*.7,5),'#6b4b32',0,h*.35,0).add(ball(1.9,7,5),['#4c9a45','#5aa84a','#3f8a4a'][i-3],0,h*.85,0,0,0,0,1,.8,1);return k});
 const BIG=[0,1].map(i=>new Kit().add(cyl(.4,.8,12,6),'#7a5a3c',0,6,0).add(ball(5,8,6),i?'#2f7d3b':'#256b36',0,13+i*2,0,0,0,0,1,.55,1)),STUMP=new Kit().add(cyl(.5,.7,.8,6),'#8a6a48',0,.4,0),FLAT=new Kit().add(cyl(.2,.3,4.5,5),'#6b4b32',0,2.2,0).add(ball(3.2,8,5),'#7f9a45',0,4.8,0,0,0,0,1,.25,1);
-function trees(f,s0,t0,w){const o={p:[],n:[],c:[]},q=new V(),am=PLACES[11],sv=PLACES[4];for(let i=0;i<70;i++){cube(f,s0+rnd()*w,t0+rnd()*w,q);const r=rnd(),h=height(q);if(h<2.4)continue;if(PLACES.some(p=>q.dot(p.q)>p.padc&&dist(q,p.q)<p.padr+3))continue;shade(q,h,1,col);const g=col.g/(col.r+col.b+.01);
+function trees(f,s0,t0,w){const o={p:[],n:[],c:[]},q=new V(),am=PLACES[11],sv=PLACES[4];for(let i=0;i<70;i++){cube(f,s0+rnd()*w,t0+rnd()*w,q);const r=rnd(),h=height(q);if(h<2.4)continue;if(PLACES.some(p=>q.dot(p.q)>(p.treec||p.padc)&&dist(q,p.q)<(p.real?260:p.padr+3)))continue;shade(q,h,1,col);const g=col.g/(col.r+col.b+.01);
   if(dist(q,am.q)<600){if(cleared(q)){if(i%5==0)STUMP.set(q,h,o)}else BIG[i%2].set(q,h-.3,o)}
   else if(dist(q,sv.q)<420){if(i%7==0)FLAT.set(q,h-.2,o)}
   else if(col.b<.6&&r<(g-.58)*2.6){const la=Math.abs(latlon(q)[0]);TREE[(la>38?0:3)+i%3].set(q,h-.2,o)}}
@@ -123,12 +127,12 @@ const MODELS={
  nino(k){k.add(new THREE.TorusGeometry(5,2.2,10,28),'#ff7a1a',0,2.4,0,Math.PI/2);for(let i=0;i<3;i++){const a=i/3*TAU;k.add(cyl(.25,.25,13,6),'#fff',Math.cos(a)*2,8.6,Math.sin(a)*2,Math.sin(a)*-.2,0,Math.cos(a)*.2)}k.add(cyl(1.7,1.7,1.4,10),'#ffd34d',0,15,0).add(cyl(.12,.12,5,5),'#46545c',0,18,0).add(box(4,.2,.2),'#46545c',0,20,0)},
  ama(k){path(k,'#a8643f');for(let i=0;i<30;i++){const a=i*2.4,r=9+i*1.1,x=Math.cos(a)*r,z=Math.sin(a)*r;if(!onPath(x,z))for(let j=0;j<3;j++)k.add(cone(.35,2+j*.5,4),i%2?'#4c8a3c':'#6a9a45',x+j*.5-.5,1,z,(j-1)*.3,0,(j-1)*.3)}},
  cabo(k){path(k,'#e0b878');['#ffd34d','#e46fa8','#36c5b0','#ff7a59'].forEach((c,i)=>k.add(box(6,4.4,5),c,(i<2?-27:13)+(i%2)*8,2.2,-9));k.add(cyl(.3,.3,14,6),'#fff',14,7,8).add(cone(1.3,6,8),'#ff7a1a',11,13.6,8,0,0,1.6)},
- creek(k){path(k,'#2f5a58',3.4);for(let i=0;i<64;i++){const s=i%2?1:-1,t=i/64*44,w=4.6+(i*5%7)*.5,x=DOOR.x*t+DOOR.z*w*s,z=DOOR.z*t-DOOR.x*w*s;k.add(cone(.16,1.6+(i%4)*.4,4),i%3?'#8a9a4a':'#b3a45c',x,.9,z,0,0,(i%5-2)*.07)}},
+ creek(){},// marsh.js draws this one
  hur(k){for(let i=0;i<110;i++){const a=i*.17+(i%2)*Math.PI,r=8+i*.36;k.add(ball(3.2+i*.02,6,5),i%3?'#fff':'#dfe7ea',Math.cos(a)*r,40-i*.12,-Math.sin(a)*r,0,0,0,1,.5,1)}['#ff7a59','#36c5b0','#ffd34d','#e46fa8'].forEach((c,i)=>{k.add(box(6,4,6),c,-20+i*12,5,16);for(const x of[-2.4,2.4])for(const z of[-2.4,2.4])k.add(cyl(.2,.2,3,5),'#7a5a3c',-20+i*12+x,1.5,16+z)})},
  pole(k){for(let i=0;i<12;i++){const a=i/12*TAU;k.add(cyl(.12,.12,7,5),'#9aa5ab',Math.cos(a)*11,3.5,Math.sin(a)*11).add(box(2,1.2,.08),['#2f7fa6','#d64545','#11846f','#ffd34d'][i%4],Math.cos(a)*11+1,6.3,Math.sin(a)*11)}for(let i=0;i<8;i++)k.add(cyl(.35,.35,.5,10),i%2?'#fff':'#d64530',0,.25+i*.5,0);k.add(ball(1,20,14),'#cfd8dc',0,4.9,0);k.add(box(44,7,9),'#54687a',0,8,-28);for(let i=0;i<10;i++)k.add(cyl(.5,.5,5,6),'#8a979e',-20+i*4.4,2.5,-28);k.add(cone(9,9,14),'#ff7a1a',30,4.5,14).add(cyl(.5,.5,20,8),'#cfe9f5',30,10,14);for(let i=0;i<9;i++)k.add(cyl(.7,.7,1.6,10),i%2?'#cfe9f5':'#a9d8f0',18+i*1.6,.9,24,0,0,Math.PI/2)}};
 
 /* The monorail: one loop of the planet, beside every land except the pole */
-const LINE=PLACES.filter(p=>!p.off),railCurve=new THREE.CatmullRomCurve3(LINE.map(p=>step(p.q,52,34)),true,'centripetal');
+const LINE=PLACES.filter(p=>!p.off),railCurve=new THREE.CatmullRomCurve3(LINE.map(p=>step(p.q,...(p.rail||[52,34]))),true,'centripetal');
 let RAIL=[];function makeRail(S){const n=2400,q=railCurve.getSpacedPoints(n).slice(0,n).map(v=>v.normalize());let y=q.map(v=>Math.max(height(v),0)+9);for(let k=0;k<40;k++){const o=y;y=o.map((v,i)=>Math.max(v,(o[(i+n-1)%n]+v+o[(i+1)%n])/3))}
   let len=0;RAIL=q.map((v,i)=>{const r={q:v,y:y[i],s:len};len+=dist(v,q[(i+1)%n]);return r});RAIL.len=len;LINE.forEach(p=>{p.u=RAIL.reduce((b,r)=>dist(r.q,p.q)<dist(b.q,p.q)?r:b).s});
   const p=[],N=[],c=[],ix=[],d=new V(),sd=new V(),w=new C('#f4f1ea');RAIL.forEach((r,i)=>{d.subVectors(q[(i+1)%n],q[(i+n-1)%n]).normalize();sd.crossVectors(d,r.q).normalize();for(const [a,b] of[[-.6,0],[.6,0],[.6,-1.2],[-.6,-1.2]]){const v=r.q.clone().multiplyScalar(R+r.y+b).addScaledVector(sd,a);p.push(v.x,v.y,v.z);const m=sd.clone().multiplyScalar(Math.sign(a)).addScaledVector(r.q,b?-.8:.8).normalize();N.push(m.x,m.y,m.z);c.push(w.r,w.g,w.b)}for(let e=0;e<4;e++){const A=i*4+e,B=i*4+(e+1)%4,A2=((i+1)%n)*4+e,B2=((i+1)%n)*4+(e+1)%4;ix.push(A,B,A2,B,B2,A2,A,A2,B,B,A2,B2)}});S.add(geo(p,N,c,ix));
