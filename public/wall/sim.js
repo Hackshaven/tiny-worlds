@@ -1,6 +1,6 @@
 // The flying rules, kept apart from the drawing so tools/wall/play.mjs can test them.
-// Metres and seconds. z runs in towards the eye. Wind blows towards +x, because you fly in
-// from the south side of a storm that turns counter-clockwise.
+// Metres and seconds. z runs in towards the eye. Wind blows towards +x, your right, because you fly in
+// from the south side of a storm that turns counter-clockwise. It never turns round, even in the lulls.
 (function (root) {
   const LEN = 1500, AIR = 42, MAXLEAN = 58 * Math.PI / 180, EDGE = 58;
   // Gusts sit at fixed places, so you can see them coming and learn them: [middle, half-width, strength].
@@ -12,9 +12,9 @@
     let w = 3 + 15 * ss(60, 1150, z) + 3 * ss(1150, LEN, z);
     const k = [0.75, 1.25, 1.8][level || 0];
     for (const [m, h, s] of GUSTS) { const d = Math.abs(z - m) / h; if (d < 1.6) w += s * k * (1 - ss(0.55, 1.6, d)); }
-    return Math.max(-12, Math.min(34, w));
+    return Math.max(0, Math.min(34, w));
   }
-  function start(level) { return { level: level || 0, x: 0, z: 0, head: 0, turn: 0, vx: 0, t: 0, sweeps: 0, got: [0, 0, 0], help: 0, state: 'fly', st: 0, side: 0, w: 3 }; }
+  function start(level) { return { level: level || 0, x: 0, z: 0, head: 0, turn: 0, vx: 0, t: 0, sweeps: 0, got: [0, 0, 0], help: 0, state: 'fly', st: 0, w: 3 }; }
   // u is the lean you ask for, from -1 (left) to 1 (right).
   function step(s, u, dt) {
     s.t += dt; s.st += dt; const ev = [];
@@ -30,7 +30,7 @@
     s.vx += (AIR * Math.sin(s.head) + w - s.vx) * Math.min(1, dt * 3.2);
     s.x += s.vx * dt; s.z += AIR * Math.cos(s.head) * dt;
     DROPS.forEach(([z, x], i) => { if (!s.got[i] && Math.abs(s.z - z) < 4 && Math.abs(s.x - x) < 10) { s.got[i] = 1; ev.push('drop' + i); } });
-    if (s.z < LEN && Math.abs(s.x) > EDGE) { s.state = 'swept'; s.st = 0; s.side = Math.sign(s.x); s.sweeps++; s.help = Math.min(1, Math.max(0, s.sweeps - 1) * 0.34); ev.push('swept'); }
+    if (s.z < LEN && Math.abs(s.x) > EDGE) { s.state = 'swept'; s.st = 0; s.sweeps++; s.help = Math.min(1, Math.max(0, s.sweeps - 1) * 0.34); ev.push('swept'); }
     if (s.state === 'fly' && s.z >= LEN) { s.state = 'through'; s.st = 0; ev.push('through'); }
     return ev;
   }
