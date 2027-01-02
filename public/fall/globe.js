@@ -63,7 +63,7 @@ void main(){vec3 n=normalize(p),v=normalize(cameraPosition-p);float lat=asin(cla
     const G = { S, cam, U, dir, lon: -40, lat: 14, d: 4, off: 0, links, link, sun: sun(Date.now()), sky: null,
       async load() { const [d, a, n] = await Promise.all([tex(big ? 'day.webp' : 'day2.webp', { anisotropy: 4, wrapS: T.RepeatWrapping }), tex('night.webp', { wrapS: T.RepeatWrapping }), tex('../dust/noise.jpg', { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping })]); U.day.value = d; U.aux.value = a; U.noi.value = n; },
       // Shows a cloud picture. The second one fades in over the first.
-      async show(img) { const d = await clouds(img), t = skyT(d); if (!G.sky) { U.c0.value = U.c1.value = t; U.k.value = 0; } else { U.c0.value = U.c1.value; U.c1.value = t; U.k.value = 0; G.fade = true; } G.sky = d; },
+      async show(img) { const d = await clouds(img), t = skyT(d); if (!G.sky) { U.c0.value = U.c1.value = t; U.k.value = 0; } else { const old = U.c0.value; if (old !== U.c1.value) old.dispose(); U.c0.value = U.c1.value; U.c1.value = t; U.k.value = 0; G.fade = true; } G.sky = d; },
       near(t, box) { U.near.value = t; U.box.value.set(...box); },
       place(t, dt) { if (G.fade) { U.k.value = Math.min(1, U.k.value + dt / 1.6); if (U.k.value >= 1) G.fade = false; } dir(G.sun.lon, G.sun.lat, U.sun.value); dir(G.lon, G.lat, cam.position).multiplyScalar(G.d); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); for (const k in links) links[k].t.value = t; },
       // the distance at which the whole planet fits the screen
