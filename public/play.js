@@ -90,6 +90,9 @@ let last=0;const frame=t=>{const dt=Math.min(.05,(t-last)/1000||.016);last=t;tic
 loadWorld().then(()=>{const c=new V();for(const f of FACES)for(let j=0;j<NF;j++)for(let i=0;i<NF;i++){const w=2/NF,s=-1+i*w,t=-1+j*w,m=tile(f,s,t,w,20);S.add(m);far.push({f,s,t,w,m,q:cube(f,s+w/2,t+w/2,new V())})}
   makeRail(S);for(const p of PLACES){const k=new Kit();MODELS[p.id](k);const m=k.set(p.q,p.pad);S.add(m);p.m=m}
   const sg=[],sx=[],n=72;for(const f of FACES){const b=sg.length/3;for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){cube(f,-1+i/n*2,-1+j/n*2,c).multiplyScalar(R);sg.push(c.x,c.y,c.z)}for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=b+j*(n+1)+i;sx.push(k,k+1,k+n+2,k,k+n+2,k+n+1)}}const g=geo(sg,sg.map(v=>v/R),null,sx);g.material=sea;g.renderOrder=1;S.add(g);
-  mapBg=bg();arrive(PLACES[0]);near=PLACES[0];welcome();for(let i=0;i<60;i++){U.B.value.set(F.e.x,F.e.y,F.e.z,F.p.x,F.p.y,F.p.z,F.s.x,F.s.y,F.s.z);tiles()}
+  mapBg=bg();// From the globe you land at whichever of our places is closest to where you were looking.
+  const nr=(new URLSearchParams(location.search).get('near')||'').split(',').map(Number),[la,lo]=nr;if(nr.length===2&&Math.abs(la)<=90&&Math.abs(lo)<=180){const v=(a,b)=>new V(Math.cos(a*D2R)*Math.cos(b*D2R),Math.sin(a*D2R),Math.cos(a*D2R)*Math.sin(b*D2R)),q=v(la,lo);arrive(PLACES.reduce((b,p)=>v(...p.at).dot(q)>v(...b.at).dot(q)?p:b))}else{arrive(PLACES[0]);near=PLACES[0];welcome()}
+  window.riseFrom=()=>{const[a,b]=latlon(F.p);return`&lat=${a.toFixed(1)}&lon=${toReal(b).toFixed(1)}`};
+  for(let i=0;i<60;i++){U.B.value.set(F.e.x,F.e.y,F.e.z,F.p.x,F.p.y,F.p.z,F.s.x,F.s.y,F.s.z);tiles()}
   window.TW={F,P,PLACES,arrive,tick,dist,height,setOrb,board,far,RD,get yaw(){return yaw},set yaw(v){yaw=v},set pitch(v){pitch=v},set zoom(v){zoom=v},get trip(){return trip},RAIL,K};$('fade').style.opacity=0;requestAnimationFrame(frame);if(!touch)say('W A S D or the arrow keys to walk, drag to look around, F to fly',7)}).catch(e=>{console.error(e);$('fade').textContent='The world could not load. Try reloading the page.'})
 }
