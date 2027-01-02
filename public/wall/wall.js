@@ -10,7 +10,7 @@
   let ac, storm, on = true;
   function sound() { if (ac || !on) return; try { ac = new (window.AudioContext || window.webkitAudioContext)(); storm = window.Storm(ac, ac.destination); } catch (e) { ac = storm = null; } }
   document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
-  const note = (...a) => { if (storm && on) storm.note(...a); }; look.onThunder(side => { if (storm && on) storm.thunder(side, .5); });
+  const note = (...a) => { if (storm && on) storm.note(...a); }; look.onThunder((side, near) => { if (storm && on) storm.thunder(side, near); });
   // Controls: put a thumb anywhere and slide sideways, or use the arrow keys.
   let id = null, ox = 0, drag = 0, u = 0, began = false; const keys = {}, reach = () => Math.min(110, innerWidth * .26);
   const begin = () => { if (!began) { began = true; $('how').classList.remove('on'); } sound(); if (ac && ac.state === 'suspended') ac.resume(); };
@@ -30,7 +30,7 @@
   const log = { n: 0, t: 0, worst: 0, win: [] }, full = () => Math.min(devicePixelRatio || 1, 1.75);
   let pr = full(), ft = 16, fc = 0; function size() { const w = innerWidth, h = innerHeight; gl.setPixelRatio(pr); gl.setSize(w, h); cam.aspect = w / h; cam.fov = w < h ? 78 : 62; cam.updateProjectionMatrix(); } addEventListener('resize', size);
   const stats = q.has('stats'); if (stats) $('st').hidden = false;
-  function events(ev) { for (const e of ev) { if (e.startsWith('drop')) { const i = +e[4]; look.drop(i, s); dots(); note(660 + i * 110, 0, .5, .12); note(990 + i * 165, .09, .7, .09); } else if (e === 'swept') { say('Whoosh! Around the storm you go.', 2.5); } else if (e === 'back') { look.regrow(s); say(s.help ? 'Stay by the plane. It shelters you.' : 'Nose into the wind, like the plane.', 2.8); } else if (e === 'through') { [392, 494, 587, 784].forEach((f, i) => note(f, .5 + i * .16, 2.6, .07)); } } }
+  function events(ev) { for (const e of ev) { if (e.startsWith('drop')) { const i = +e[4]; look.drop(i, s); dots(); if (storm && on) storm.chime(i); } else if (e === 'swept') { say('Whoosh! Around the storm you go.', 2.5); } else if (e === 'back') { look.regrow(s); say(s.help ? 'Stay by the plane. It shelters you.' : 'Nose into the wind, like the plane.', 2.8); } else if (e === 'through') { [392, 494, 587, 784].forEach((f, i) => note(f, .5 + i * .16, 2.6, .13)); } } }
   let real = 0, tnow = 0;
   function tick(dt) {
     tnow += dt; let want = id !== null ? drag : (keys.r ? 1 : 0) - (keys.l ? 1 : 0); u += (want - u) * Math.min(1, dt * (id !== null ? 16 : 7));
