@@ -11,7 +11,7 @@
     creek: { name: 'An eel’s creek', span: 12, side: 1.5, been: 'The gold path shows the way your eel went.', see: 'This is the coast of South Carolina. Eels grow up in creeks here. Then they swim far out to sea, toward the lower right, to lay their eggs.', line: 'In South Carolina, an eel is leaving for the sea.', lon: -79.175, lat: 33.325, ground: 0, storm: 1, box: [-87.578, 26.33, -70.822, 40.33], light: 'dusk', to: '../eel/', bg: '#06222c', icon: svg('<path d="M6 31c6-12 12-12 17-4s11 7 13-3c1-5 4-7 6-7M42 17c1 3-1 6-5 6"/><path d="M39 15.5v0"/>') } };
   const STORM = { name: 'The storm', lon: -61, lat: 21, span: 22, act: 'Go back in', see: 'You found a hurricane near here. In this half of the world, storms like that spin the opposite way to a clock.' }, LINKS = { dust: [[-22.93, 16.6], [-31, 14], [-41, 9], [-50, 3], [-55, -4], [-55.34, -12.47]], eel: [[-79.17, 33.3], [-76.5, 31], [-72.5, 27.8], [-67.5, 24.8]] };
   // Where each ride leaves you, in space
-  const OUT = { 'mauna-loa': PL.mauna, amazon: PL.ama, dust: PL.ama, eel: { lon: -67.5, lat: 24.8 }, wall: STORM };
+  const OUT = { 'mauna-loa': PL.mauna, amazon: PL.ama, dust: PL.ama, eel: { lon: -67.5, lat: 24.8 }, wall: STORM, wander: { lon: near(+Q.get('lon') || 0), lat: cl(+Q.get('lat') || 0, -75, 75) } };
   const SEEN = { mauna: 'mauna-loa', ama: 'amazon', cabo: 'dust', creek: 'eel' };
   let mem = {}; try { mem = JSON.parse(localStorage.getItem('tiny-world')) || {}; } catch (e) {} const seen = new Set(mem.seen), links = new Set(mem.links);
 
@@ -53,6 +53,8 @@
   // Leave the card. out: also pull back to the whole Earth.
   function close(out) { if (!looking) return; const k = looking, mine = $('look').contains(document.activeElement); looking = null; $('look').hidden = true; if (mode === 'space') $('sky').style.opacity = 1; offT = 0; if (out) zoom = 1; else zoom = cl(Math.log((g.d - 1) / (NEAR - 1)) / range()); if (window.speechSynthesis) speechSynthesis.cancel(); for (const q in spots) spots[q].b.tabIndex = 0; if (mine) (out ? spots[k].b : vE).focus({ preventScroll: true }); }
   const zoomBy = f => { if (mode !== 'space' || looking && f < 1 && g.d <= NEAR) return; if (looking) close(); zoom = cl(zoom + Math.log(f) / range()); touched = true; $('how').classList.remove('on'); };
+  // The walkable round world, with its monorail. You land at its nearest place to where you were looking.
+  $('wander').onclick = () => { if (mode !== 'space') return; const p = looking === 'wall' ? STORM : looking ? PL[looking] : { lat: g.lat, lon: near(g.lon) }; close(); leave(`../?near=${p.lat.toFixed(1)},${p.lon.toFixed(1)}`, '#0b3a4a'); };
   $('fallb').onclick = () => { const k = looking; if (k === 'wall') { close(); leave('../wall/', '#6b767d'); } else if (k) choose(k); }; $('lx').onclick = () => close(1); $('zi').onclick = () => zoomBy(.6); $('zo').onclick = () => zoomBy(1 / .6);
 
   // ---- markers, one picture for each place, so nobody has to read
@@ -121,7 +123,7 @@
       if (from.link) { const q = ss(2.6, 5.6, mt); from.link.to.value = q; const c = from.mid; g.lon = from.lon + near(c.lon - from.lon) * ss(2, 5.5, mt); g.lat = mix(from.lat, c.lat, ss(2, 5.5, mt)); if (mt > 2.7 && mt - dt <= 2.7 && air) air.draw(); }
       if (mt > (from.link ? 6.2 : 5)) { go('space'); idle = 0; $('spots').hidden = false; $('sky').style.opacity = $('zoom').style.opacity = 1; $('zoom').inert = false; }
     }
-    $('veil').style.opacity = veil;
+    $('wander').hidden = mode !== 'space'; $('veil').style.opacity = veil;
     if (mode !== 'air' && !(mode === 'leave' && d.r)) { g.place(time, dt); if (!$('spots').hidden) markers(); }
   }
   const tmp = new T.Vector3(); function markers() { const W = innerWidth, H = innerHeight, rim = 1 / g.d; for (const k in spots) { const s = spots[k], c = s.v.dot(tmp.copy(g.cam.position).normalize()), on = ss(rim + .02, rim + .16, c); tmp.copy(s.v).project(g.cam); s.b.style.transform = `translate(${((tmp.x * .5 + .5) * W).toFixed(1)}px,${((.5 - tmp.y * .5) * H).toFixed(1)}px) scale(${(.55 + .45 * on).toFixed(3)})`; const see = k === looking ? 0 : on; s.b.style.opacity = see.toFixed(2); s.b.style.pointerEvents = see > .4 ? 'auto' : 'none'; } }

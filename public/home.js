@@ -5,7 +5,7 @@
   const mark = (list, v) => { const m = read(), a = m[list] || (m[list] = []); if (!a.includes(v)) a.push(v); try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) {} };
   mark('seen', id);
   const globe = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M4.6 11.5h14.8M12 6c-3 2.5-3 13.5 0 16M12 6c3 2.5 3 13.5 0 16"/></svg>';
-  const go = () => { const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;z-index:99;background:#eef4f8;opacity:0;transition:opacity .55s'; document.body.append(f); requestAnimationFrame(() => requestAnimationFrame(() => f.style.opacity = 1)); if (window.speechSynthesis) speechSynthesis.cancel(); setTimeout(() => location.href = up, 600); };
+  const go = () => { const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;z-index:99;background:#eef4f8;opacity:0;transition:opacity .55s'; document.body.append(f); requestAnimationFrame(() => requestAnimationFrame(() => f.style.opacity = 1)); if (window.speechSynthesis) speechSynthesis.cancel(); setTimeout(() => location.href = up + (window.riseFrom ? window.riseFrom() : ''), 600); };
   addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
   const btn = (html, css) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.style.cssText = css; b.onclick = go; return b; };
   const top = document.getElementById('top'), end = document.getElementById('end'), card = document.getElementById('card');
