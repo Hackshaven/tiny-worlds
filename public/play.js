@@ -2,9 +2,11 @@
 {
 const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,touch=matchMedia('(pointer:coarse)').matches,ME='tiny-world';
 const RD=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});RD.setPixelRatio(Math.min(devicePixelRatio,1.75));$('view').append(RD.domElement);
-const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(58,1,1,26000),LOW=new C('#bfe0e2'),TOP=new C('#2f86b8'),SPACE=new C('#02060f');S.fog=new THREE.Fog('#bfe0e2',160,1250);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(58,1,1,26000),LOW=new C('#bfe0e2'),TOP=new C('#2f86b8'),SPACE=new C('#02060f'),HAZE=new C('#c9d4de');S.fog=new THREE.Fog('#bfe0e2',160,1250);
 const hemi=new THREE.HemisphereLight('#e4f2f6','#b59a6a',1.7),sun=new THREE.DirectionalLight('#ffe2b4',2.3);sun.position.set(.45,.62,.6);S.add(hemi,sun);
-const SK={a:{value:new C()},b:{value:new C()}},sky=new THREE.Mesh(new THREE.SphereGeometry(20000,32,20),new THREE.ShaderMaterial({uniforms:SK,side:THREE.BackSide,depthWrite:false,vertexShader:'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform vec3 a,b;varying vec3 v;void main(){gl_FragColor=vec4(mix(a,b,smoothstep(0.,.45,v.y)),1.);\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-1;S.add(sky);
+const SK={a:{value:new C()},b:{value:new C()},rs:{value:null},rk:{value:0},ra:{value:0}},sky=new THREE.Mesh(new THREE.SphereGeometry(20000,32,20),new THREE.ShaderMaterial({uniforms:SK,side:THREE.BackSide,depthWrite:false,vertexShader:'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform vec3 a,b;uniform sampler2D rs;uniform float rk,ra;varying vec3 v;void main(){vec3 d=normalize(v);gl_FragColor=vec4(mix(a,b,smoothstep(0.,.45,d.y)),1.);
+#include <colorspace_fragment>
+if(rk>0.){float c=cos(ra),s=sin(ra);vec3 q=vec3(c*d.x-s*d.z,d.y,s*d.x+c*d.z);vec3 r=textureLod(rs,vec2(atan(q.x,-q.z)/6.2831853+.27,1.-acos(clamp(q.y,0.,1.))/1.7181),0.).rgb;gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(r,vec3(.79,.83,.87),smoothstep(.12,0.,q.y)),rk);}}`}));sky.renderOrder=-1;S.add(sky);
 const stars=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([...Array(900)].flatMap(()=>new V(rnd()-.5,rnd()-.5,rnd()-.5).normalize().multiplyScalar(18000).toArray()),3)),new THREE.PointsMaterial({color:'#fff',size:2,sizeAttenuation:false,transparent:true,fog:false,depthWrite:false}));S.add(stars);
 /* Where you are: a point on the globe, and a frame that slides along with you without twisting. e is right, s is toward you, p is up */
 const F={p:new V(),e:new V(),s:new V()},P={y:0,h:Math.PI,v:0,vy:0,fly:0,step:0};let yaw=0,pitch=.24,zoom=8.5,mode='walk',T=0,orb=0,orbTo=0,dragged=0,odo=0,ru=0,trip=null,near=null,shut=null,sayT=0,data=0,dataTo=0;const trail=[];
@@ -21,18 +23,24 @@ const cars=[0,1,2,3].map(i=>{const g=new THREE.Group(),b=new THREE.Mesh(box(3.4,
 
 /* The ways in. A gold ring shows the real place behind it, and something real is always on its way through: mist, macaws, dust or an eel */
 const SOFT=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.5,'#fff7');r.addColorStop(1,'#fff0');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})(),WAYS=PLACES.filter(p=>p.to).map(p=>{const g=new THREE.Group(),t=new THREE.TextureLoader().load(p.to+'/way-in.webp');t.colorSpace=THREE.SRGBColorSpace;g.add(new THREE.Mesh(new THREE.CircleGeometry(3.9,48),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide,fog:false})),new THREE.Mesh(new THREE.TorusGeometry(4,.28,10,56),new THREE.MeshBasicMaterial({color:'#ffd34d',fog:false})));S.add(g);
-  const go=[...Array({loa:9,ama:5,cabo:26,creek:1}[p.id])].map((_,i)=>{let o;if(p.id==='ama'){o=new THREE.Group();const b=new THREE.Mesh(new THREE.CapsuleGeometry(.2,.7,4,8),lam('#d62f26'));b.rotation.x=Math.PI/2;o.add(b);const q=new THREE.Mesh(box(.14,.06,1.3),lam('#2b62c4'));q.position.z=-1;o.add(q);o.w=[-1,1].map(s=>{const h=new THREE.Group(),f=new THREE.Mesh(box(.9,.05,.6),lam(i%2?'#2b62c4':'#f2b632'));f.position.x=s*.5;h.add(f);o.add(h);return h})}
-    else if(p.id==='creek'){o=new THREE.Group();o.b=[...Array(34)].map((_,j)=>{const f=Math.min(1,.55+j*.12)*(1-j/36)**.45,m=new THREE.Mesh(ball(.4*f+.03,10,8),lam('#7d9484'));m.scale.y=1.3;o.add(m);return m})}
+  const go=[...Array({loa:9,ama:5,cabo:26,creek:0}[p.id])].map((_,i)=>{let o;if(p.id==='ama'){o=new THREE.Group();const b=new THREE.Mesh(new THREE.CapsuleGeometry(.2,.7,4,8),lam('#d62f26'));b.rotation.x=Math.PI/2;o.add(b);const q=new THREE.Mesh(box(.14,.06,1.3),lam('#2b62c4'));q.position.z=-1;o.add(q);o.w=[-1,1].map(s=>{const h=new THREE.Group(),f=new THREE.Mesh(box(.9,.05,.6),lam(i%2?'#2b62c4':'#f2b632'));f.position.x=s*.5;h.add(f);o.add(h);return h})}
     else{o=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT,color:p.id==='loa'?'#f6fafc':'#d49a50',transparent:true,depthWrite:false}));o.scale.setScalar(p.id==='loa'?6:2+(i%4))}S.add(o);return o});return{p,g,go}});
 let gone=0;function enter(p){if(gone)return;gone=1;try{history.replaceState(null,'','?near='+p.at)}catch(e){}$('fade').textContent='';$('fade').style.opacity=1;setTimeout(()=>location.href=p.to+'/',420)}
-function doors(dt){for(const{p,g,go}of WAYS){const m=dist(p.q,F.p),on=m<700&&orb<.05;g.visible=on;for(const o of go)o.visible=on&&m<220;if(!on)continue;local(p.q,p.pad+4.1,F,g.position);step(p.q,DOOR.x*9,DOOR.z*9,tq);local(tq,p.pad+4.1,F,L);const a=Math.atan2(L.x-g.position.x,L.z-g.position.z);g.rotation.set(0,a,0);if(m>220)continue;
+function doors(dt){for(const{p,g,go}of WAYS){const m=dist(p.q,F.p),on=m<700&&orb<.05;if(p.real)marsh(p,m,dt);g.visible=on;for(const o of go)o.visible=on&&m<220;if(!on)continue;local(p.q,p.pad+4.1,F,g.position);step(p.q,p.door.x*9,p.door.z*9,tq);local(tq,p.pad+4.1,F,L);const a=Math.atan2(L.x-g.position.x,L.z-g.position.z);g.rotation.set(0,a,0);if(m>220)continue;
   // along the path: d metres out from the ring, s to the side, y up
-  const put=(o,d,s,y)=>{step(p.q,DOOR.x*d+DOOR.z*s,DOOR.z*d-DOOR.x*s,tq);local(tq,p.pad+y,F,o.position)};
-  go.forEach((o,i)=>{const n=go.length,sl=calm?.35:1,u=(T*sl*{loa:.07,ama:.11,cabo:.1,creek:.09}[p.id]+i/n)%1,d=36*(1-u);
-    if(p.id==='creek'){o.position.set(0,0,0);o.b.forEach((b,j)=>put(b,d+j*.15,Math.sin(T*sl*4-j*.22)*.12*(1+j*.065)+Math.sin(d*.3+j*.045)*.9,.5))}
-    else if(p.id==='ama'){put(o,d,Math.sin(i*2.1)*3*(1-u),4.4+i%3*.9*(1-u)+Math.sin(T+i)*.3);o.rotation.set(0,a+Math.PI,0);o.w.forEach((w,k)=>w.rotation.z=(k?1:-1)*Math.sin(T*sl*9+i)*.7)}
+  const put=(o,d,s,y)=>{step(p.q,p.door.x*d+p.door.z*s,p.door.z*d-p.door.x*s,tq);local(tq,p.pad+y,F,o.position)};
+  go.forEach((o,i)=>{const n=go.length,sl=calm?.35:1,u=(T*sl*{loa:.07,ama:.11,cabo:.1}[p.id]+i/n)%1,d=36*(1-u);
+    if(p.id==='ama'){put(o,d,Math.sin(i*2.1)*3*(1-u),4.4+i%3*.9*(1-u)+Math.sin(T+i)*.3);o.rotation.set(0,a+Math.PI,0);o.w.forEach((w,k)=>w.rotation.z=(k?1:-1)*Math.sin(T*sl*9+i)*.7)}
     else{put(o,d,Math.sin(i*2.4+u*3)*(1+4*(1-u)),p.id==='loa'?1+u*3:1.2+(i%7)*.7+Math.sin(T*1.3+i)*.4);o.material.opacity=Math.min(1,u*5,(1-u)*6)*(p.id==='loa'?.6:.7)}});
   if(mode==='walk'&&!trip&&m<2.6&&P.y<p.pad+9)enter(p)}}
+
+/* The realistic marsh. It loads as you come near, and the sky and haze change with it */
+let wet=null,asked=0;function marsh(p,m,dt){if(m<900&&T>=asked){asked=1/0;MARSH.make((x,z)=>height(step(p.q,x*p.door.z+z*p.door.x,z*p.door.z-x*p.door.x))).then(x=>{wet=x;S.add(x.g);SK.rs.value=x.sky;U.mq.value.copy(p.q);if(rough<1)x.thin(rough)},e=>{console.warn('The marsh did not load',e);asked=T+15})}
+  const on=!!wet&&m<1000;U.mr.value=on?MARSH.EDGE-5:0;U.mw.value=on?MARSH.WATER-75:0;SK.rk.value=on?sst(430,190,m):0;if(!wet)return;wet.g.visible=on;if(!on)return;
+  const a=(local(p.q,0,F,wet.g.position),step(p.q,p.door.x*40,p.door.z*40,tq),local(tq,0,F,L),Math.atan2(L.x-wet.g.position.x,L.z-wet.g.position.z));wet.g.rotation.y=a;SK.ra.value=a;wet.g.updateMatrixWorld();
+  wet.g.worldToLocal(wet.u.eye.value.copy(cam.position));wet.u.t.value=T;wet.g.worldToLocal(t2.set(0,0,0));wet.u.you.value.set(t2.x,t2.z,P.y<.05&&mode==='walk'?clamp(P.v/6)*.8:0);wet.swim(T,calm)}
+/* If it runs slowly, draw a little less: first fewer dots, then less grass */
+let rough=1,slow=0,seen=0,sharp=Math.min(devicePixelRatio,1.75);function pace(ms){if(ms>1500||document.hidden||T<1)return;slow+=ms;if(++seen<45&&slow<2000)return;const a=slow/seen;slow=seen=0;if(a<23)return;if(sharp>1){sharp=Math.max(1,sharp*.82);RD.setPixelRatio(sharp)}else if(rough>.35){rough*=.72;if(wet)wet.thin(rough)}else if(sharp>.7){sharp*=.88;RD.setPixelRatio(sharp)}}
 
 /* Ground tiles */
 const far=[],pend=[],NF=8;
@@ -54,7 +62,7 @@ function card(h,p,w,acts){$('card').innerHTML=`<h2></h2><p></p><p></p><div class
 // Many people never left the entry plaza of the 2006 island, so this one opens with three ways out of it
 const byId=id=>PLACES.find(p=>p.id===id);function welcome(){const to=(id,f)=>()=>fade(()=>{arrive(byId(id));f&&f()});card('Where to first?','Three trips to start with. Or just start walking. The world is round, so you can\'t get lost for long.','',[['Stand in the El Niño',to('nino',()=>{if(!dataTo)$('sst').click()})],['Follow an eel to the sea',to('creek')],['Go to the South Pole',to('pole')]])}
 function closeCard(){$('card').hidden=true;shut=near}
-function arrive(p){step(p.q,p.id==='city'?0:p.isl?8:14,p.id==='pole'?22:p.isl?Math.min(30,p.isl[0]*.6):40,t1);const q=t1.clone();face(q);if(p.id==='pole'){t2.copy(p.q).sub(q);const x=t2.dot(F.e),z=t2.dot(F.s);yaw=Math.atan2(-x,-z)}else yaw=p.id==='city'?0:.3;P.y=ground(q);P.h=yaw+Math.PI;P.v=P.vy=0;P.fly=0;pitch=.2;mode='walk';trip=null;near=null;shut=null;trail.length=0;$('fly').textContent='Fly';$('fly').setAttribute('aria-pressed',false);$('ud').classList.remove('on')}
+function arrive(p){if(p.real)step(p.q,p.door.x*42,p.door.z*42,t1);else step(p.q,p.id==='city'?0:p.isl?8:14,p.id==='pole'?22:p.isl?Math.min(30,p.isl[0]*.6):40,t1);const q=t1.clone();face(q);if(p.id==='pole'){t2.copy(p.q).sub(q);const x=t2.dot(F.e),z=t2.dot(F.s);yaw=Math.atan2(-x,-z)}else yaw=p.id==='city'?0:p.way??.3;P.y=ground(q);P.h=yaw+Math.PI;P.v=P.vy=0;P.fly=0;pitch=.2;mode='walk';trip=null;near=null;shut=null;trail.length=0;$('fly').textContent='Fly';$('fly').setAttribute('aria-pressed',false);$('ud').classList.remove('on')}
 function board(p){fade(()=>{ru=p.u-30;mode='rail';near=null;card('Around the world',`One loop is ${(RAIL.len/1000).toFixed(0)} km and passes every land but the South Pole.`,'',[['Get off at the next stop',off]]);yaw=undefined;pitch=.3})}
 function off(){const p=LINE.reduce((a,b)=>{const d=x=>((x.u-ru)%RAIL.len+RAIL.len+40)%RAIL.len;return d(b)<d(a)?b:a});fade(()=>arrive(p))}
 $('gob').onclick=()=>menu($('go').hidden);$('go').innerHTML=PLACES.map((p,i)=>`<button data-i="${i}">${p.n}</button>`).join('')+'<p>An early test, not an official NOAA product. The coastlines, heights and sea temperatures are real. The sizes and distances are not: this is a park map.</p>';$('go').onclick=e=>{const b=e.target.closest('button');if(!b)return;menu(0);fade(()=>arrive(PLACES[b.dataset.i]));view.focus({preventScroll:true})};
@@ -92,14 +100,14 @@ function tick(dt){T+=dt;U.t.value=T;dragged-=dt;if((sayT-=dt)<0)$('say').hidden=
   const asp=innerWidth/innerHeight,D=R*1.22/Math.sin(Math.atan(Math.tan(29*D2R)*Math.min(1,asp)));ct.set(0,P.y+1.9,0);
   if(o>0){const e=o*o;t1.set(Math.sin(yaw)*D*.42,D*.9-R,Math.cos(yaw)*D*.42);tmp.lerp(t1,e);ct.lerp(t1.set(0,-R,0),sst(0,.9,o))}
   cp.lerp(tmp,jump||o>0?1:1-Math.exp(-dt*14));jump=0;cam.position.copy(cp);cam.lookAt(ct);cam.near=o>.3?20:.6;cam.updateProjectionMatrix();
-  low.copy(LOW).lerp(SPACE,sst(.35,.9,o));top2.copy(TOP).lerp(SPACE,sst(.2,.8,o));SK.a.value.copy(low);SK.b.value.copy(top2);S.fog.color.copy(low);S.fog.near=o>0?160+o*30000:160;S.fog.far=o>0?1250+o*60000:1250;stars.material.opacity=sst(.6,1,o);stars.visible=o>.5;sky.position.copy(cp);stars.position.copy(cp);
+  low.copy(LOW).lerp(HAZE,SK.rk.value).lerp(SPACE,sst(.35,.9,o));top2.copy(TOP).lerp(SPACE,sst(.2,.8,o));SK.a.value.copy(low);SK.b.value.copy(top2);S.fog.color.copy(low);S.fog.near=o>0?160+o*30000:160;S.fog.far=o>0?1250+o*60000:1250;stars.material.opacity=sst(.6,1,o);stars.visible=o>.5;sky.position.copy(cp);stars.position.copy(cp);
   /* cards */
   if(mode==='walk'&&!trip&&!orbTo&&orb<.02){let b=null,m=72;for(const p of PLACES){const d=dist(p.q,F.p);if(d<m){m=d;b=p}}if(b!==near){near=b;shut=null;if(b)card(b.n,b.p,b.w,[...(b.to?[[b.act,()=>enter(b)]]:[]),...(b.off?[]:[['Ride the monorail',()=>board(b)]])]);else if($('card').querySelector('h2')?.textContent!=='Back where you started')$('card').hidden=true}}
   if((mapT-=dt)<0){mapT=.1;if(P.v>1||trip||mode==='rail'){trail.push(mxy(F.p));if(trail.length>1500)trail.shift()}drawMap()}
   doors(dt);drawSigns();RD.render(S,cam)}
 const tmp=new V();
 function size(){RD.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
-let last=0;const frame=t=>{const dt=Math.min(.05,(t-last)/1000||.016);last=t;tick(dt);requestAnimationFrame(frame)};
+let last=0;const frame=t=>{const dt=Math.min(.05,(t-last)/1000||.016);pace(t-last);last=t;tick(dt);requestAnimationFrame(frame)};
 loadWorld().then(()=>{const c=new V();for(const f of FACES)for(let j=0;j<NF;j++)for(let i=0;i<NF;i++){const w=2/NF,s=-1+i*w,t=-1+j*w,m=tile(f,s,t,w,20);S.add(m);far.push({f,s,t,w,m,q:cube(f,s+w/2,t+w/2,new V())})}
   makeRail(S);for(const p of PLACES){const k=new Kit();MODELS[p.id](k);const m=k.set(p.q,p.pad);S.add(m);p.m=m}
   const sg=[],sx=[],n=72;for(const f of FACES){const b=sg.length/3;for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){cube(f,-1+i/n*2,-1+j/n*2,c).multiplyScalar(R);sg.push(c.x,c.y,c.z)}for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=b+j*(n+1)+i;sx.push(k,k+1,k+n+2,k,k+n+2,k+n+1)}}const g=geo(sg,sg.map(v=>v/R),null,sx);g.material=sea;g.renderOrder=1;S.add(g);
@@ -107,5 +115,5 @@ loadWorld().then(()=>{const c=new V();for(const f of FACES)for(let j=0;j<NF;j++)
   const nr=(new URLSearchParams(location.search).get('near')||'').split(',').map(Number),[la,lo]=nr;if(nr.length===2&&Math.abs(la)<=90&&Math.abs(lo)<=180){const v=(a,b)=>new V(Math.cos(a*D2R)*Math.cos(b*D2R),Math.sin(a*D2R),Math.cos(a*D2R)*Math.sin(b*D2R)),q=v(la,lo);arrive(PLACES.reduce((b,p)=>v(...p.at).dot(q)>v(...b.at).dot(q)?p:b))}else{arrive(PLACES[0]);near=PLACES[0];welcome()}
   window.riseFrom=()=>{const[a,b]=latlon(F.p);return`&lat=${a.toFixed(1)}&lon=${toReal(b).toFixed(1)}`};
   for(let i=0;i<60;i++){U.B.value.set(F.e.x,F.e.y,F.e.z,F.p.x,F.p.y,F.p.z,F.s.x,F.s.y,F.s.z);tiles()}
-  window.TW={F,P,PLACES,arrive,tick,dist,height,enter,board,far,RD,get yaw(){return yaw},set yaw(v){yaw=v},set pitch(v){pitch=v},set zoom(v){zoom=v},get trip(){return trip},RAIL,K};$('fade').style.opacity=0;requestAnimationFrame(frame);if(!touch)say('W A S D or the arrow keys to walk, drag to look around, F to fly',7)}).catch(e=>{console.error(e);$('fade').textContent='The world could not load. Try reloading the page.'})
+  window.TW={F,P,PLACES,arrive,tick,dist,height,enter,board,far,RD,get yaw(){return yaw},set yaw(v){yaw=v},set pitch(v){pitch=v},set zoom(v){zoom=v},get trip(){return trip},get wet(){return wet},RAIL,K};$('fade').style.opacity=0;requestAnimationFrame(frame);if(!touch)say('W A S D or the arrow keys to walk, drag to look around, F to fly',7)}).catch(e=>{console.error(e);$('fade').textContent='The world could not load. Try reloading the page.'})
 }

@@ -17,6 +17,7 @@ Distances from you are exact. Shapes far to the side are stretched a little: abo
 | File | What's in it |
 | --- | --- |
 | `public/world.js` | The globe, the unrolling, ground, sea, places (`PLACES`), models and the monorail |
+| `public/marsh.js` | The eel's creek: a trial of the realistic look on one stretch of land (ground, water, grass, trees, eel) |
 | `public/play.js` | Controls, camera, cards, the small map and the main loop |
 | `public/fall/` | The fall from space: a globe with live clouds, and the way into every ride. `tools/fall` explains it |
 | `public/home.js` | The way back to space from each ride, and the memory of where you have been (kept on the device) |
