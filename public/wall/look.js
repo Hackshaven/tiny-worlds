@@ -1,0 +1,124 @@
+// What you see. The clouds and sea were lit ahead of time (tools/wall), so a phone only has to draw pictures.
+// Everything here uses screen-like axes: x right, y up, and forward is -z, so a place z metres in sits at -z.
+(function (root) {
+  root.Look = function (T, gl, sc, cam, S, still) {
+    const mix = (a, b, t) => a + (b - a) * t, cl = (x, a, b) => Math.max(a, Math.min(b, x)), ss = S.ss;
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    // Haze color, view distance, cloud tint, skylight and sunlight for the three stages of the wall, then the eye.
+    const STAGE = [
+      { haze: [.537,.573,.594], see: 330, puff: [.84, .88, .90], sky: 2.3, sun: .9, deep: [.13, .20, .21], shine: [.60, .66, .69] },
+      { haze: [.413,.454,.475], see: 255, puff: [.60, .645, .665], sky: 1.75, sun: .6, deep: [.085, .14, .15], shine: [.44, .50, .525] },
+      { haze: [.298,.338,.361], see: 215, puff: [.415, .46, .48], sky: 1.3, sun: .42, deep: [.055, .095, .105], shine: [.32, .375, .40] },
+      { haze: [.693,.749,.798], see: 5000, puff: [1.02, 1.03, 1.05], sky: 2.9, sun: 2.5, deep: [.03, .19, .30], shine: [.62, .76, .90] }];
+    const jobs = [], loader = new T.TextureLoader();
+    const pic = (n, o) => { let t; jobs.push(new Promise((ok, no) => { t = loader.load(n, ok, undefined, () => no(new Error(n))); })); Object.assign(t, { colorSpace: T.NoColorSpace }, o); return t; };
+    const views = ['outer.jpg', 'middle.jpg', 'inner.jpg', 'eye.jpg'].map(n => pic(n, { generateMipmaps: false, minFilter: T.LinearFilter }));
+    const puffT = pic('puffs.webp', {}), seaT = pic('sea.jpg', { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: 4 });
+    const V = (...a) => new T.Vector3(...a), U = { haze: { value: V() }, see: { value: 300 }, t: { value: 0 }, white: { value: 0 }, mist: { value: V(.72, .77, .79) }, flash: { value: 0 } };
+    const mat = (vertexShader, fragmentShader, uniforms, o) => new T.ShaderMaterial(Object.assign({ vertexShader, fragmentShader, uniforms: Object.assign({}, U, uniforms) }, o));
+
+    // The far view: a curved picture that stays centred on you. It fades from one stage to the next.
+    const bg = new T.BufferGeometry(); { const p = [], uv = [], ix = [], A = 30, E = 16; for (let j = 0; j <= E; j++) for (let i = 0; i <= A; i++) { const az = (-125 + 250 * i / A) * Math.PI / 180, d = -70 + 158 * j / E, el = d * Math.PI / 180; p.push(600 * Math.sin(az) * Math.cos(el), 600 * Math.sin(el), -600 * Math.cos(az) * Math.cos(el)); uv.push((az * 180 / Math.PI + 85) / 170, (d + 15) / 75); } for (let j = 0; j < E; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i; ix.push(a, a + 1, a + A + 1, a + A + 1, a + 1, a + A + 2); } bg.setAttribute('position', new T.Float32BufferAttribute(p, 3)); bg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); bg.setIndex(ix); }
+    const far = new T.Mesh(bg, mat('varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      `uniform sampler2D a,b;uniform float m,t,white,flash,glow,warp;uniform vec3 mist;uniform vec2 at;varying vec2 u;
+      void main(){vec2 w=u+step(.215,u.y)*warp*.0035*vec2(sin(t*.7+u.y*23.)+sin(t*.43+u.x*31.),sin(t*.6+u.x*27.));
+      vec3 c=mix(texture2D(a,w).rgb,texture2D(b,w).rgb,m);float l=dot(c,vec3(.33));vec2 d=(u-at)*vec2(2.27,1.);
+      c+=vec3(.62,.72,1.)*flash*exp(-dot(d,d)*26.)*(.16+1.5*l);d=(u-vec2(.5,.27))*vec2(2.27,1.);c+=vec3(1.,.97,.88)*glow*exp(-dot(d,d)*14.)*(.25+l);
+      gl_FragColor=vec4(mix(c,mist,white),1.);}`,
+      { a: { value: views[0] }, b: { value: views[1] }, m: { value: 0 }, glow: { value: 0 }, warp: { value: 1 }, at: { value: new T.Vector2(.4, .5) } }, { depthWrite: false, depthTest: false, side: T.DoubleSide })); far.renderOrder = -10; far.frustumCulled = false; sc.add(far);
+
+    // The sea. Red and green in the picture are its slope, blue is foam. Two sizes of wave slide across each other.
+    const sg = new T.PlaneGeometry(6000, 6000); sg.rotateX(-Math.PI / 2);
+    const sea = new T.Mesh(sg, mat('varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+      `precision highp float;uniform sampler2D map;uniform vec3 haze,deep,shine,mist;uniform float see,t,white,foam;varying vec3 p;
+      void main(){vec3 e=cameraPosition-p;float d=length(e);e/=d;vec3 a=texture2D(map,p.xz/180.+vec2(-t*.022,t*.006)).rgb,b=texture2D(map,p.zx/67.+vec2(t*.02,-t*.05)).rgb;
+      float k=1./(1.+d*d*.0000022);vec2 s=((a.rg-.5)*1.1+(b.rg-.5)*.5)*k;vec3 n=normalize(vec3(-s.x,1.,-s.y));float f=.03+.97*pow(1.-max(dot(n,e),0.),4.);
+      vec3 c=mix(deep*(.8+.9*a.g),shine,min(f*1.15,.85));float w=clamp(a.b*(.45+b.b*1.3)+b.b*.16,0.,1.)*foam;c=mix(c,shine*1.25,w*mix(.55,1.,k));
+      float g=exp(-pow(d/see,1.6));c=mix(haze,c,g);gl_FragColor=vec4(mix(c,mist,white),1.);}`,
+      { map: { value: seaT }, deep: { value: V() }, shine: { value: V() }, foam: { value: 1 } })); sea.position.y = -46; sea.frustumCulled = false; sc.add(sea);
+
+    // Loose cloud: big pieces on both sides that stay put, and thin scud that races past with the wind.
+    const NP = 50, NM = 16, N = NP + NM, ps = []; for (let i = 0; i < N; i++) { const thin = i >= NP, side = i % 2 ? 1 : -1; ps.push({ thin, x: thin ? rnd() * 240 - 120 : side * (72 + 42 * rnd() + (i % 5 ? 0 : 14)), y: thin ? rnd() * 50 - 26 : -30 + 76 * rnd(), z: (thin ? i - NP : i) * 420 / (thin ? NM : NP), r: thin ? 20 + 20 * rnd() : 26 + 26 * rnd(), cell: thin ? 6 + i % 2 : (i * 7) % 6, rot: thin ? (rnd() - .5) * .3 : (rnd() - .5) * 1.4, k: .7 + .6 * rnd() }); }
+    const pg = new T.InstancedBufferGeometry(); pg.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); pg.setIndex([0, 1, 2, 0, 2, 3]); const ia = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4), ib = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4); ia.usage = ib.usage = T.DynamicDrawUsage; pg.setAttribute('a', ia); pg.setAttribute('b', ib);
+    const puffs = new T.Mesh(pg, mat(`attribute vec4 a,b;uniform float see;varying vec2 u;varying float al,g;void main(){vec4 v=viewMatrix*vec4(a.xyz,1.);float s=sin(b.y),c=cos(b.y);vec2 q=mat2(c,s,-s,c)*(position.xy*vec2(1.25,1.));v.xy+=q*a.w;
+      float d=-v.z;al=b.z*smoothstep(3.,34.,d)*(1.-smoothstep(330.,400.,d));g=exp(-pow(d/(see*1.5),1.6));float i=b.x;u=(vec2(mod(i,4.),1.-floor(i/4.))+position.xy*.49+.5)*vec2(.25,.5);gl_Position=projectionMatrix*v;}`,
+      'uniform sampler2D map;uniform vec3 haze,tint,mist;uniform float white,flash;varying vec2 u;varying float al,g;void main(){vec4 c=texture2D(map,u);c.rgb=mix(haze,c.rgb*(tint+flash*vec3(.16,.19,.27)),g);gl_FragColor=vec4(mix(c.rgb,mist,white),c.a*al);}',
+      { map: { value: puffT }, tint: { value: V() } }, { transparent: true, depthWrite: false })); puffs.frustumCulled = false; puffs.renderOrder = 1; sc.add(puffs);
+
+    // Spray torn along by the wind (long where it blows hard, so you can see a gust coming), then rain close by.
+    const NS = 300, NR = 130, NQ = NS + NR, pos = new Float32Array(NQ * 12), sh = new Float32Array(NQ * 8), idx = [];
+    const st = Array.from({ length: NS }, () => ({ x: rnd() * 150 - 75, y: rnd() * 46 - 20, z: rnd() * 260, k: .6 + rnd() * .8 })), rain = Array.from({ length: NR }, () => ({ x: rnd() * 36 - 18, y: rnd() * 24 - 12, z: rnd() * 34 }));
+    for (let i = 0; i < NQ; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
+    const stg = new T.BufferGeometry(); stg.setAttribute('position', new T.BufferAttribute(pos, 3).setUsage(T.DynamicDrawUsage)); stg.setAttribute('k', new T.BufferAttribute(sh, 2).setUsage(T.DynamicDrawUsage)); stg.setIndex(idx);
+    const spray = new T.Mesh(stg, mat('attribute vec2 k;varying vec2 q;void main(){q=k;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', 'uniform vec3 shade;varying vec2 q;void main(){float e=1.-q.x*q.x;gl_FragColor=vec4(shade,q.y*e*e);}', { shade: { value: V(.9, .94, .96) } }, { transparent: true, depthWrite: false, side: T.DoubleSide })); spray.frustumCulled = false; spray.renderOrder = 3; sc.add(spray);
+
+    // Light on the solid things.
+    sc.fog = new T.Fog('#889', 30, 600); const hemi = new T.HemisphereLight('#f2f6f8', '#5c6a70', 2), sun = new T.DirectionalLight('#fff6e6', 1); sun.position.set(-.35, 1, -.75); sc.add(hemi, sun);
+    const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
+    // Cloth for the kite: stripes, stitched seams and a fine weave.
+    const cloth = canvas(512, 256, g => { const C = ['#e2561b', '#f5b52e']; for (let i = 0; i < 5; i++) { g.fillStyle = C[i % 2]; g.fillRect(i * 512 / 5, 0, 512 / 5 + 1, 256); } for (let i = 0; i < 5200; i++) { g.fillStyle = rnd() < .5 ? 'rgba(255,255,255,.045)' : 'rgba(60,20,0,.05)'; if (i % 2) g.fillRect(rnd() * 512, rnd() * 256, 1, 9); else g.fillRect(rnd() * 512, rnd() * 256, 9, 1); } for (let i = 1; i < 5; i++) { const x = i * 512 / 5; g.fillStyle = 'rgba(70,22,0,.30)'; g.fillRect(x - 3, 0, 6, 256); g.strokeStyle = 'rgba(255,240,215,.6)'; g.setLineDash([6, 5]); g.lineWidth = 1; for (const d of [-2, 2]) { g.beginPath(); g.moveTo(x + d, 0); g.lineTo(x + d, 256); g.stroke(); } } g.fillStyle = 'rgba(70,22,0,.28)'; g.fillRect(0, 0, 512, 12); g.fillRect(0, 246, 512, 10); });
+    const clothM = new T.MeshLambertMaterial({ map: cloth, side: T.DoubleSide, emissive: '#fff', emissiveMap: cloth, emissiveIntensity: .24 });
+    const kite = new T.Group(), A = 12, B = 5, wg = new T.BufferGeometry(), base = [], wuv = [], wix = [];
+    for (const s of [-1, 1]) { const o = base.length / 3; for (let i = 0; i <= A; i++) for (let j = 0; j <= B; j++) { const u = i / A, v = j / B, lead = mix(2.2, -1.25, u), trail = mix(-1.5, -1.5, u) + Math.sin(u * Math.PI * 5) ** 2 * .07 - .12 * u; base.push(s * 3.5 * u, .72 * u + Math.sin(v * Math.PI) * .30 * (1 - u * .55) * Math.min(1, u * 4) + .02, -mix(lead, trail, v)); wuv.push(u, 1 - v); } for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const a = o + i * (B + 1) + j; wix.push(a, a + 1, a + B + 1, a + B + 1, a + 1, a + B + 2); } }
+    wg.setAttribute('position', new T.Float32BufferAttribute(base, 3)); wg.setAttribute('uv', new T.Float32BufferAttribute(wuv, 2)); wg.setIndex(wix); wg.computeVertexNormals(); { const n = wg.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); } wg.attributes.position.usage = T.DynamicDrawUsage; kite.add(new T.Mesh(wg, clothM));
+    // Several small solid parts joined into one shape, colored point by point.
+    function Join() { const P = [], Nn = [], C = []; const c = new T.Color(); return { add(g, m, col) { g = g.index ? g.toNonIndexed() : g; if (!g.attributes.normal) g.computeVertexNormals(); if (m) g.applyMatrix4(m); const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); Nn.push(n.getX(i), n.getY(i), n.getZ(i)); c.set(typeof col === 'function' ? col(p.getX(i), p.getY(i), p.getZ(i)) : col); C.push(c.r, c.g, c.b); } return this; }, mesh(o) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(Nn, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); return new T.Mesh(g, new T.MeshLambertMaterial(Object.assign({ vertexColors: true, side: T.DoubleSide }, o))); } }; }
+    const rod = (a, b, r, n) => { const d = V().subVectors(b, a), g = new T.CylinderGeometry(r, r, d.length(), n || 6), q = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize()); return [g, new T.Matrix4().compose(V().addVectors(a, b).multiplyScalar(.5), q, V(1, 1, 1))]; };
+    const tri = (...v) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v.flat(), 3)); g.computeVertexNormals(); return g; };
+    { const J = Join(); for (const s of [-1, 1]) { J.add(...rod(V(0, 0, -2.25), V(3.5 * s, .72, 1.25), .05), '#2b3236'); J.add(...rod(V(0, -.02, -.3), V(1.75 * s, .32, -.3), .035), '#2b3236'); } J.add(...rod(V(0, 0, -2.25), V(0, 0, 1.55), .045), '#2b3236'); J.add(tri([0, -.03, -1.4], [0, -.95, .95], [0, -.03, 1.3]), null, '#1d4b73'); kite.add(J.mesh()); }
+    const pods = [-.34, 0, .34].map(x => { const J = Join(); J.add(...rod(V(x, -.28, -.45), V(x, -.28, .45), .09, 8), '#eef1f2'); J.add(...rod(V(x, -.28, .28), V(x, -.28, .47), .095, 8), '#f07a24'); J.add(...rod(V(x, -.2, 0), V(x, 0, 0), .02, 4), '#2b3236'); const m = J.mesh(); kite.add(m); return m; }); sc.add(kite);
+    // The ribbon tail.
+    const NT = 20, tail = Array.from({ length: NT }, () => V()), tp = new Float32Array(NT * 6), tc = new Float32Array(NT * 6), tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(tp, 3).setUsage(T.DynamicDrawUsage)); tg.setAttribute('color', new T.BufferAttribute(tc, 3).setUsage(T.DynamicDrawUsage)); { const ix = []; for (let i = 0; i < NT - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); tg.setIndex(ix); } const ribbon = new T.Mesh(tg, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })); ribbon.frustumCulled = false; sc.add(ribbon);
+
+    // The plane: a four-engine turboprop in plain white and navy.
+    const plane = new T.Group(); { const J = Join(), lathe = (pts, n) => { const g = new T.LatheGeometry(pts.map(p => new T.Vector2(p[1], p[0])), n || 18); g.rotateX(-Math.PI / 2); return g; }, paint = (x, y) => y < -.95 ? '#9aa4aa' : y < -.35 ? '#173a68' : '#f1f4f5';
+      J.add(lathe([[-16.2, .02], [-15.9, .6], [-15.2, 1.1], [-14, 1.5], [-12, 1.72], [-4, 1.75], [5, 1.75], [9, 1.55], [13, 1.0], [16, .55], [16.3, .3], [21, .12], [21.05, 0]].map(([a, r]) => [-a, r]).reverse()), null, paint);
+      for (const s of [-1, 1]) J.add(tri([.25 * s, 1.33, -14.3], [1.0 * s, .95, -14.1], [1.15 * s, 1.15, -12.9], [.25 * s, 1.33, -14.3], [1.15 * s, 1.15, -12.9], [.25 * s, 1.72, -12.9]), new T.Matrix4().makeTranslation(0, .05, -.05), '#1c262c');
+      const wing = (x0, y0, a0, b0, x1, y1, a1, b1, h, col) => { const q = (a, b, c, d) => J.add(tri(a, b, c, a, c, d), null, col), L = (x, y, a, b, t) => [[x, y, a], [x, y + t, mix(a, b, .3)], [x, y, b], [x, y - t * .5, mix(a, b, .3)]], r = L(x0, y0, a0, b0, h), e = L(x1, y1, a1, b1, h * .45); for (let i = 0; i < 4; i++) q(r[i], r[(i + 1) % 4], e[(i + 1) % 4], e[i]); };
+      for (const s of [-1, 1]) { wing(1.2 * s, -.7, -5.2, 1.6, 15.2 * s, .75, -2.4, -.1, .32, '#e3e8ea'); wing(.3 * s, .7, 12, 16, 6.5 * s, 1.15, 13.8, 15.6, .16, '#e3e8ea'); for (const x of [4.7, 9.1]) { const y = -.55 + (x - 1.2) * .1035; J.add(lathe([[-3.2, .02], [-2.9, .5], [-1.5, .72], [1.5, .62], [3.6, .1]].map(([a, r]) => [-a, r]).reverse(), 10), new T.Matrix4().makeTranslation(x * s, y, -4.6), '#d6dcdf'); } }
+      J.add(tri([0, 1.4, 9.8], [0, 1, 16], [0, 8.1, 16.4], [0, 1.4, 9.8], [0, 8.1, 16.4], [0, 8.1, 13.9]), null, (x, y) => y > 5 ? '#173a68' : '#e9edef'); plane.add(J.mesh());
+      const disc = new T.MeshBasicMaterial({ color: '#3b454b', transparent: true, opacity: .20, depthWrite: false, side: T.DoubleSide }), dg = new T.CircleGeometry(2.05, 20); for (const x of [-9.1, -4.7, 4.7, 9.1]) { const d = new T.Mesh(dg, disc); d.position.set(x, -.55 + (Math.abs(x) - 1.2) * .1035, -7.7); plane.add(d); } }
+    const dot = canvas(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.18, 'rgba(255,255,255,.75)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+    const lamp = (c, x, y, z, r) => { const m = new T.Sprite(new T.SpriteMaterial({ map: dot, color: c, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); m.position.set(x, y, z); m.scale.setScalar(r); plane.add(m); return m; }; lamp('#ff3020', -15.3, .8, -1.2, 3); lamp('#25ff70', 15.3, .8, -1.2, 3); const tailLamp = lamp('#ffffff', 0, 1, 21, 3.4); sc.add(plane);
+
+    // Rings of light to fly through, and the instruments that fall from them.
+    const halo = canvas(256, 256, g => { const r = g.createRadialGradient(128, 128, 62, 128, 128, 126); r.addColorStop(0, 'rgba(255,240,190,0)'); r.addColorStop(.42, 'rgba(255,232,170,.22)'); r.addColorStop(.53, 'rgba(255,246,216,1)'); r.addColorStop(.6, 'rgba(255,246,216,1)'); r.addColorStop(.72, 'rgba(255,226,150,.25)'); r.addColorStop(1, 'rgba(255,220,140,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
+    const rings = S.DROPS.map(([z, x]) => { const m = new T.Mesh(new T.PlaneGeometry(24, 24), new T.MeshBasicMaterial({ map: halo, transparent: true, depthWrite: false, fog: false, side: T.DoubleSide })); m.position.set(x, 1, -z); m.renderOrder = 2; sc.add(m); return m; });
+    const falls = S.DROPS.map(() => { const J = Join(), t = [0, 3.1, 0], c = [[1.1, 2, 1.1], [1.1, 2, -1.1], [-1.1, 2, -1.1], [-1.1, 2, 1.1]]; c.forEach((a, i) => { J.add(tri(t, a, c[(i + 1) % 4]), null, i % 2 ? '#f3efe6' : '#f07a24'); J.add(...rod(V(...a), V(0, .5, 0), .018, 3), '#cfd6d9'); }); J.add(...rod(V(0, -.7, 0), V(0, .5, 0), .14, 8), '#f4f6f6'); const m = J.mesh(); m.visible = false; sc.add(m); return m; });
+
+    let flash = 0, bolt = 0, next = 4, thunder = null, lite = 0; const H = V(), col = new T.Color(), order = ps.map((_, i) => i), a3 = (k, i, j, t) => V(...STAGE[i][k]).lerp(V(...STAGE[j][k]), t);
+    return {
+      ready: Promise.all(jobs).then(() => { for (const t of [...views, puffT, seaT, cloth, halo]) gl.initTexture(t); }), onThunder(f) { thunder = f; }, set lite(v) { lite = v; pg.instanceCount = v ? Math.round(N * .6) : N; }, get lite() { return lite; },
+      reset() { tail.forEach((p, i) => p.set(0, 0, i)); flash = 0; bolt = 0; next = 4; pods.forEach(p => p.visible = true); rings.forEach(r => { r.visible = true; r.material.opacity = 1; }); falls.forEach(f => f.visible = false); },
+      regrow(s) { tail.forEach((p, i) => p.set(s.x, 0, -s.z + i)); },
+      drop(i, s) { rings[i].material.opacity = .22; pods[i].visible = false; falls[i].visible = true; falls[i].position.set(s.x, -2, -s.z); },
+      // s: the rules' state. o: {t, dt, u, w, level, white, bright, shake, burst, sx}
+      update(s, o) {
+        const { t, dt, u, w, level, white, bright, shake, sx } = o, sw = s.state === 'swept', z = s.z, calm = s.state === 'through';
+        // which two stages, and how far between them
+        let i = 0, m = ss(230, 640, z); if (z > 640) { i = 1; m = ss(720, 1180, z); } if (bright > .001) { i = 2; m = cl(bright * 1.4, 0, 1); }
+        const j = i + 1, f = far.material.uniforms; f.a.value = views[i]; f.b.value = views[j]; f.m.value = m; U.t.value = t % 3600; U.white.value = Math.max(white * .96, o.burst); if (o.burst > white) U.mist.value.set(.97, .985, 1); else U.mist.value.set(.66, .71, .735).multiplyScalar(mix(1, .78, ss(500, 1300, z)));
+        f.glow.value = .75 * ss(1290, 1500, z) * (1 - bright); f.warp.value = 1 - bright; far.position.copy(cam.position); far.position.y = 0; 
+        H.copy(a3('haze', i, j, m)); U.haze.value.copy(H); U.see.value = mix(STAGE[i].see, STAGE[j].see, i === 2 ? m * m : m); sea.material.uniforms.deep.value.copy(a3('deep', i, j, m)); sea.material.uniforms.shine.value.copy(a3('shine', i, j, m)); sea.material.uniforms.foam.value = mix(1, .45, bright); puffs.material.uniforms.tint.value.copy(a3('puff', i, j, m)); sea.position.x = cam.position.x; sea.position.z = cam.position.z;
+        H.lerp(U.mist.value, U.white.value); sc.fog.color.setRGB(H.x, H.y, H.z, T.SRGBColorSpace); sc.fog.near = 25 * (1 - white); sc.fog.far = mix(U.see.value * 1.9, 60, white); hemi.intensity = mix(STAGE[i].sky, STAGE[j].sky, m) + flash * .6; sun.intensity = mix(STAGE[i].sun, STAGE[j].sun, m);
+        // Lightning glows inside the cloud and fades slowly. It never strobes.
+        if (!still && !calm && z > 420 && (next -= dt) < 0) { next = 6 + 5 * rnd(); bolt = .001; f.at.value.set(.18 + .64 * rnd(), .34 + .3 * rnd()); if (thunder) thunder(f.at.value.x * 2 - 1); } if (bolt > 0) { bolt += dt; flash = bolt < .28 ? ss(0, .28, bolt) : Math.exp(-(bolt - .28) * 1.9); if (bolt > 4) bolt = flash = 0; } if (calm) flash *= Math.exp(-dt * 3); U.flash.value = flash * .9;
+        // the kite: its cloth ripples more in stronger wind
+        const bob = Math.sin(t * 1.7) * .35 + shake * Math.sin(t * 23) * .22; kite.position.set(sx, bob, -z); kite.rotation.set(0, -(s.head + (sw ? s.st * 3 : 0)), 0); kite.rotateZ(-cl(u * .55 + s.turn * .18, -1.1, 1.1));
+        const wp = wg.attributes.position, am = .018 + Math.abs(w) * .0016 + shake * .03; for (let n = 0, k = 0; n < base.length; n += 3, k++) { const e = (k % (B + 1)) / B, a = Math.abs(base[n]) / 3.5; wp.array[n + 1] = base[n + 1] + am * (e * e * 1.6 + .25) * (.3 + a) * Math.sin(t * 27 - e * 5 + a * 6 * Math.sign(base[n])) + a * a * Math.abs(w) * .009; } wp.needsUpdate = true;
+        const H1 = V(0, -.1, 1.5).applyQuaternion(kite.quaternion).add(kite.position); tail[0].copy(H1); const ax = w - s.vx, az = S.AIR * Math.cos(s.head); for (let n = 1; n < NT; n++) { const p = tail[n]; p.x += ax * dt * .5; p.z += az * dt * .1; p.y += Math.sin(t * 11 - n * .9) * dt * (1 + w * .07); H1.copy(p).sub(tail[n - 1]); p.copy(tail[n - 1]).addScaledVector(H1, .5 / (H1.length() || 1)); }
+        const lum = mix(STAGE[i].sky, STAGE[j].sky, m) / 2.9; for (let n = 0; n < NT; n++) { const p = tail[n], h = .24 * (1 - n / NT * .55), tw = Math.sin(t * 7 - n * .8), c = lum * (.72 + .28 * tw); tp.set([p.x + tw * .06, p.y + h, p.z, p.x - tw * .06, p.y - h, p.z], n * 6); col.set(n % 4 < 2 ? '#e2561b' : '#f5b52e'); tc.set([col.r * c, col.g * c, col.b * c, col.r * c * .8, col.g * c * .8, col.b * c * .8], n * 6); } tg.attributes.position.needsUpdate = tg.attributes.color.needsUpdate = true;
+        // the plane shows how: nose into the wind, and it still goes straight
+        const ph = Math.asin(cl(-S.wind(z + 95, level) / 60, -.6, .6)); plane.position.set(mix(15, 4, s.help), 9 + Math.sin(t * .9), -(z + mix(95, 55, s.help) + bright * 60)); plane.rotation.set(0, -ph, Math.sin(t * 1.3) * .05 - ph * .15, 'YXZ'); tailLamp.scale.setScalar(2.4 + 1.6 * Math.max(0, Math.sin(t * 2.6)));
+        rings.forEach((r, n) => { const d = S.DROPS[n][0] - z; r.visible = d > -12 && d < 330 && !sw; r.scale.setScalar(1 + .04 * Math.sin(t * 4)); }); for (const q of falls) if (q.visible) { q.position.y -= dt * 7; q.position.x += w * dt * .25; q.rotation.y += dt; if (q.position.y < -46) q.visible = false; }
+        // loose cloud, farthest first
+        for (const p of ps) { while (p.z < z - 25) p.z += 420; while (p.z > z + 395) p.z -= 420; if (p.thin) { p.x += S.wind(p.z, level) * 1.5 * p.k * dt; if (p.x > sx + 120) p.x -= 240; if (p.x < sx - 120) p.x += 240; } } order.sort((a, b) => ps[b].z - ps[a].z);
+        let n = 0; const skip = lite; for (const q of order) { const p = ps[q]; if (skip && q % 5 > 2) continue; if (n >= N) break; const al = p.thin ? cl((S.wind(p.z, level) - 4) / 20, 0, 1) * .75 * (1 - bright) : 1 - bright * .35; ia.setXYZW(n, p.x, p.y, -p.z, p.r); ib.setXYZW(n, p.cell, p.rot, al, 0); n++; } pg.instanceCount = n; ia.needsUpdate = ib.needsUpdate = true;
+        // spray
+        const quad = (o, x, y, zz, dx, dy, dz, wx, wy, al) => { const k = o * 12, e = o * 8; pos[k] = x + wx; pos[k + 1] = y + wy; pos[k + 2] = zz; pos[k + 3] = x - wx; pos[k + 4] = y - wy; pos[k + 5] = zz; pos[k + 6] = x - dx + wx * .4; pos[k + 7] = y - dy + wy * .4; pos[k + 8] = zz - dz; pos[k + 9] = x - dx - wx * .4; pos[k + 10] = y - dy - wy * .4; pos[k + 11] = zz - dz; sh[e] = 1; sh[e + 1] = al; sh[e + 2] = -1; sh[e + 3] = al; sh[e + 4] = 1; sh[e + 5] = 0; sh[e + 6] = -1; sh[e + 7] = 0; };
+        for (let q = 0; q < NS; q++) { const p = st[q]; while (p.z < z - 12) p.z += 262; while (p.z > z + 250) p.z -= 262; const a = S.wind(p.z, level); p.x += a * 2.1 * p.k * dt; if (p.x > sx + 75) p.x -= 150; else if (p.x < sx - 75) p.x += 150; quad(q, p.x, p.y, -p.z, a * .5 * p.k, a * .012, 0, 0, .05 + a * .0065, cl((a - 2) / 26, 0, 1) * cl((p.z - z + 2) / 16, .12, 1) * cl((250 - (p.z - z)) / 90, 0, 1) * (1 - bright) * .85); }
+        const wet = (.25 + .75 * ss(80, 900, z)) * (1 - bright) * (1 - white); for (let q = 0; q < NR; q++) { const p = rain[q]; p.x += (w - s.vx) * 1.0 * dt; p.y -= 15 * dt; p.z += 40 * dt; if (p.y < -12) { p.y += 24; } if (p.z > 34) p.z -= 34; if (p.x > 18) p.x -= 36; if (p.x < -18) p.x += 36; quad(NS + q, cam.position.x + p.x, cam.position.y + p.y, cam.position.z - 36 + p.z, (w - s.vx) * .035, -.55, 1.3, .012, .004, wet * .34); }
+        stg.attributes.position.needsUpdate = stg.attributes.k.needsUpdate = true;
+      } };
+  };
+})(this);
