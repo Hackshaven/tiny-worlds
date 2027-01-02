@@ -27,10 +27,10 @@
     const tex = async (u, o) => { const t = await tl.loadAsync(u); t.colorSpace = T.NoColorSpace; return Object.assign(t, o); };
     const one = new T.DataTexture(new Uint8Array(4), 1, 1); one.needsUpdate = true;
     const skyT = d => { const t = new T.DataTexture(d.data, d.W, d.H, T.RedFormat); t.wrapS = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t; };
-    const U = { day: { value: one }, aux: { value: one }, c0: { value: one }, c1: { value: one }, k: { value: 0 }, noi: { value: one }, near: { value: one }, box: { value: new T.Vector4(0, 0, 1, 1) }, nearK: { value: 0 }, sun: { value: new T.Vector3(0, 0, 1) }, close: { value: 0 } };
+    const U = { day: { value: one }, aux: { value: one }, c0: { value: one }, c1: { value: one }, k: { value: 0 }, noi: { value: one }, near: { value: one }, box: { value: new T.Vector4(0, 0, 1, 1) }, nearK: { value: 0 }, sun: { value: new T.Vector3(0, 0, 1) }, close: { value: 0 }, thin: { value: 0 }, th: { value: 1 } };
     const ball = new T.Mesh(new T.SphereGeometry(1, 128, 80), new T.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `
-varying vec3 p;uniform sampler2D day,aux,c0,c1,noi,near;uniform vec4 box;uniform vec3 sun;uniform float k,nearK,close;
-vec2 dx,dy;float sky(vec2 u){return mix(textureGrad(c0,u,dx,dy).r,textureGrad(c1,u,dx,dy).r,k);}
+varying vec3 p;uniform sampler2D day,aux,c0,c1,noi,near;uniform vec4 box;uniform vec3 sun;uniform float k,nearK,close,thin;
+vec2 dx,dy;float sky(vec2 u){return mix(textureGrad(c0,u,dx,dy).r,textureGrad(c1,u,dx,dy).r,k)*(1.-.72*thin);}
 void main(){vec3 n=normalize(p),v=normalize(cameraPosition-p);float lat=asin(clamp(n.y,-1.,1.)),lon=atan(n.x,n.z);vec2 u=vec2(lon/6.2831853+.5,lat/3.1415927+.5);
  dx=dFdx(u);dy=dFdy(u);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
  vec3 c=textureGrad(day,u,dx,dy).rgb;vec2 a=textureGrad(aux,u,dx,dy).rg;
@@ -57,7 +57,7 @@ void main(){vec3 n=normalize(p),v=normalize(cameraPosition-p);float lat=asin(cla
       const N = 90, cv = new T.CatmullRomCurve3(pts.map(([x, y]) => dir(x, y)), false, 'centripetal').getSpacedPoints(N), P = [], K = [], I = [];
       cv.forEach((q, i) => { q.normalize(); const a = cv[Math.max(0, i - 1)], b = cv[Math.min(N, i + 1)], side = b.clone().sub(a).cross(q).normalize().multiplyScalar(.02), r = 1.006 + .035 * Math.sin(i / N * Math.PI); for (const s of [-1, 1]) { const w = q.clone().multiplyScalar(r).addScaledVector(side, s); P.push(w.x, w.y, w.z); K.push(i / N, s); } if (i < N) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); });
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('q', new T.Float32BufferAttribute(K, 2)); g.setIndex(I);
-      const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { t: { value: 0 }, to: { value: 1 }, al: { value: 1 } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, vertexShader: 'attribute vec2 q;varying vec2 u;void main(){u=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float t,to,al;void main(){if(u.x>to)discard;float e=abs(u.y),run=fract(u.x*3.-t*.28),f=exp(-e*e*40.)+.34*exp(-e*e*5.)*(1.-e),h=exp(-(to-u.x)*26.)*step(to,.999);gl_FragColor=vec4(vec3(1.,.80,.36)*f*(.62+.75*pow(run,5.)+h*1.6)*al,1.);}' }));
+      const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { th: U.th, t: { value: 0 }, to: { value: 1 }, al: { value: 1 } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, vertexShader: 'attribute vec2 q;varying vec2 u;void main(){u=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float th,t,to,al;void main(){if(u.x>to)discard;float e=min(1.,abs(u.y)/th),run=fract(u.x*3.-t*.28),f=exp(-e*e*40.)+.34*exp(-e*e*5.)*(1.-e),h=exp(-(to-u.x)*26.)*step(to,.999);gl_FragColor=vec4(vec3(1.,.80,.36)*f*(.62+.75*pow(run,5.)*(1.-smoothstep(.93,1.,run))+h*1.6)*al,1.);}' }));
       m.renderOrder = 3; S.add(m); return links[id] = m.material.uniforms;
     }
     const G = { S, cam, U, dir, lon: -40, lat: 14, d: 4, off: 0, links, link, sun: sun(Date.now()), sky: null,
